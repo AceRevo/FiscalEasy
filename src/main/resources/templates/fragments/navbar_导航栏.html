@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!--/* 定义各页共用的页面头与导航 | Define la cabecera y la navegación comunes. */-->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<!--/* 设置编码、适配宽度和全站样式 | Declara la codificación, el ancho adaptable y los estilos. */-->
+<head th:fragment="head(titulo)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${titulo} · FiscalEasy|">FiscalEasy</title>
+    <link rel="icon" th:href="@{/favicon.svg}">
+    <link rel="stylesheet" th:href="@{/css/fiscaleasy.css}">
+</head>
+<body>
+<!--/* 标记当前栏目以便键盘和读屏用户定位 | Identifica la sección activa y permite saltar al contenido. */-->
+<div th:fragment="barra(activa)">
+    <a class="skip-link" href="#principal">Ir al contenido</a>
+    <aside class="workspace-nav">
+        <a class="workspace-brand" th:href="@{/contribuyentes}">
+            <span class="brand-mark" aria-hidden="true">F</span>
+            <span>FiscalEasy</span>
+        </a>
+        <nav class="workspace-menu" aria-label="Navegación principal">
+            <a th:attr="aria-current=${activa == 'contribuyentes' ? 'page' : null}" th:href="@{/contribuyentes}">Contribuyentes</a>
+            <a th:attr="aria-current=${activa == 'facturas' ? 'page' : null}" th:href="@{/facturas}">Facturas</a>
+            <a th:attr="aria-current=${activa == 'importar' ? 'page' : null}" th:href="@{/facturas/importar}">Importar</a>
+            <a th:attr="aria-current=${activa == 'declaraciones' ? 'page' : null}" th:href="@{/declaraciones}">IVA trimestral</a>
+        </nav>
+    </aside>
+</div>
+</body>
+</html>

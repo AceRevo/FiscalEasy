@@ -1,0 +1,575 @@
+/*
+ * 系统集成测试 | Comprueba los flujos principales de FiscalEasy.
+ *     1. 验证季度边界、金额和抵扣 | Prueba periodos, importes y deducciones.
+ *     2. 核对页面、草稿、下载和写入方式 | Verifica vistas, borradores, descargas y métodos HTTP.
+ */
+
+package com.fiscaleasy;
+
+import com.fiscaleasy.model.Contribuyente_纳税人;
+import com.fiscaleasy.model.Declaracion_申报草稿;
+import com.fiscaleasy.model.Factura_发票;
+import com.fiscaleasy.service.Contribuyentes_纳税人服务;
+import com.fiscaleasy.service.Declaraciones_申报服务;
+import com.fiscaleasy.service.Facturas_发票服务;
+import com.fiscaleasy.service.excel.Exportar_表格导出;
+import com.fiscaleasy.service.iva.ResumenIva_税率汇总;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Transactional
+class TestFiscalEasy_系统集成测试 {
+
+    // 模拟客户端 | Simula peticiones sin abrir un puerto de red.
+    @Autowired
+    private MockMvc mockMvc_模拟客户端;
+
+    // 纳税人服务 | Consulta y mantiene los titulares.
+    @Autowired
+    private Contribuyentes_纳税人服务 contribuyentes_纳税人服务;
+
+    // 发票服务 | Valida y calcula las facturas.
+    @Autowired
+    private Facturas_发票服务 facturas_发票服务;
+
+    // 申报服务 | Calcula y revisa los borradores.
+    @Autowired
+    private Declaraciones_申报服务 declaraciones_申报服务;
+
+    // 账簿服务 | Genera los libros acumulados.
+    @Autowired
+    private Exportar_表格导出 excel_表格导出;
+
+    // 拒绝无效发票 | Comprueba que ni el tipo erróneo ni la contraparte vacía llegan al libro.
+    @Test
+    void rechazaFacturasInvalidas_拒绝无效发票() throws Exception {
+        String titular_纳税人编号 = nuevoTitular_创建测试纳税人().getId().toString();
+        for (String tipo_类型 : List.of("OTRO", "EXPEDIDA")) {
+            mockMvc_模拟客户端.perform(post("/facturas/guardar").param("contribuyenteId", titular_纳税人编号)
+                            .param("tipo", tipo_类型).param("numero", "MAL").param("fecha", "2026-03-10")
+                            .param("contraparte", tipo_类型.equals("OTRO") ? "Cliente" : "   ")
+                            .param("baseImponible", "100").param("tipoIva", "21"))
+                    .andExpect(flash().attributeExists("error"));
+        }
+        assertThat(facturas_发票服务.obtenerTodas_查询全部()).isEmpty();
+    }
+
+    // 拦截残缺快照 | Impide ver, exportar o revisar un detalle dañado.
+    @Test
+    void rechazaDetalleIncompleto_拦截残缺快照() throws Exception {
+        Contribuyente_纳税人 titular_纳税人 = nuevoTitular_创建测试纳税人();
+        guardarExpedida_保存测试销票(titular_纳税人, "DET-1", LocalDate.of(2026, 3, 10));
+        Declaracion_申报草稿 d_申报草稿 = declaraciones_申报服务.calcularYGuardar_计算并保存(
+                titular_纳税人.getId(), 2026, 1);
+        String id_编号 = d_申报草稿.getId().toString();
+        String sinNumero_缺票号样例 = d_申报草稿.getPreparacion().replace("\"DET-1\"", "null");
+        for (String detalle_明细 : List.of("{}", "null", "{mal", sinNumero_缺票号样例)) {
+            d_申报草稿.setPreparacion(detalle_明细);
+            mockMvc_模拟客户端.perform(get("/declaraciones/preparacion").param("id",
+                    id_编号)).andExpect(status().isConflict());
+            mockMvc_模拟客户端.perform(get("/declaraciones/preparacion/xlsx").param("id",
+                    id_编号)).andExpect(status().isConflict());
+            mockMvc_模拟客户端.perform(post("/declaraciones/revisar").param("id",
+                    id_编号)).andExpect(flash().attributeExists("error"));
+            assertThat(d_申报草稿.getEstado()).isEqualTo(Declaracion_申报草稿.ESTADO_BORRADOR_草稿状态);
+        }
+    }
+
+    /*
+     * 检测等额修改 | Cambia un número sin alterar la cuota y comprueba el historial.
+     *     1. 修改票号但不改变金额 | Cambia el número sin variar el importe.
+     *     2. 核对复核被拒绝且旧快照仍然可以导出 | Comprueba el rechazo de la revisión y la exportación del detalle anterior.
+     */
+    @Test
+    void detectaCambiosConIgualTotal_检测等额修改() throws Exception {
+        Contribuyente_纳税人 titular_纳税人 = nuevoTitular_创建测试纳税人();
+        Factura_发票 venta_销票 = guardarExpedida_保存测试销票(titular_纳税人, "SNAP-01", LocalDate.of(2026, 3, 10));
+        Declaracion_申报草稿 borrador_草稿 = declaraciones_申报服务.calcularYGuardar_计算并保存(
+                titular_纳税人.getId(), 2026, 1);
+        String id_编号 = borrador_草稿.getId().toString();
+        mockMvc_模拟客户端.perform(get("/declaraciones/preparacion").param("id", id_编号))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("SNAP-01")))
+                .andExpect(content().string(containsString("IVA-INTERNO-1")));
+        venta_销票.setNumero("SNAP-EDITADA");
+        facturas_发票服务.guardar_保存发票(venta_销票);
+        mockMvc_模拟客户端.perform(post("/declaraciones/revisar").param("id", id_编号))
+                .andExpect(flash().attributeExists("error"));
+        mockMvc_模拟客户端.perform(get("/declaraciones/preparacion").param("id", id_编号))
+                .andExpect(content().string(containsString("Desactualizado")))
+                .andExpect(content().string(containsString("SNAP-01")));
+        byte[] contenido_内容 = mockMvc_模拟客户端.perform(get("/declaraciones/preparacion/xlsx").param("id", id_编号))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (XSSFWorkbook libro_工作簿 = new XSSFWorkbook(new ByteArrayInputStream(contenido_内容))) {
+            assertThat(libro_工作簿.getSheet("Resumen").getRow(0).getCell(
+                    0).getStringCellValue()).isEqualTo("Borrador interno");
+            assertThat(libro_工作簿.getSheet("Facturas").getRow(1).getCell(1).getStringCellValue()).isEqualTo("SNAP-01");
+            assertThat(libro_工作簿.getSheet("Resumen").getRow(8).getCell(1).getNumericCellValue()).isEqualTo(21.00);
+            assertThat(libro_工作簿.getSheet("Incidencias").getRow(1).getCell(
+                    1).getStringCellValue()).contains("original");
+            assertThat(libro_工作簿.getSheet("Reglas").getRow(1).getCell(0).getStringCellValue())
+                    .isEqualTo("IVA-INTERNO-1");
+        }
+    }
+
+    // 验证期间边界 | Distingue el cierre de un ejercicio y el cambio de trimestre.
+    @Test
+    void limitesDelPeriodo_验证期间边界() {
+        Contribuyente_纳税人 titular_纳税人 = nuevoTitular_创建测试纳税人();
+        Factura_发票 diciembre_十二月发票 = guardarExpedida_保存测试销票(titular_纳税人,
+                "DIC", LocalDate.of(2025, 12, 31));
+        Factura_发票 enero_一月发票 = guardarExpedida_保存测试销票(titular_纳税人, "ENE", LocalDate.of(2026, 1, 1));
+        Factura_发票 marzo_三月发票 = guardarExpedida_保存测试销票(titular_纳税人, "MAR", LocalDate.of(2026, 3, 31));
+        Factura_发票 abril_四月发票 = guardarExpedida_保存测试销票(titular_纳税人, "ABR", LocalDate.of(2026, 4, 1));
+
+        assertThat(facturas_发票服务.filtrar_按条件筛选(null, 2026,
+                null)).containsExactly(abril_四月发票, marzo_三月发票, enero_一月发票);
+        assertThat(facturas_发票服务.filtrar_按条件筛选(titular_纳税人.getId(), 2025,
+                null)).containsExactly(diciembre_十二月发票);
+        assertThat(facturas_发票服务.obtenerPorTrimestre_查询本季度(titular_纳税人.getId(),
+                2026, 1)).containsExactly(enero_一月发票, marzo_三月发票);
+        assertThat(facturas_发票服务.obtenerPorTrimestre_查询本季度(titular_纳税人.getId(),
+                2025, 4)).containsExactly(diciembre_十二月发票);
+        assertThat(facturas_发票服务.obtenerAcumuladasHastaTrimestre_查询年内累计(titular_纳税人.getId(), 2026, 2))
+                .containsExactly(enero_一月发票, marzo_三月发票, abril_四月发票);
+    }
+
+    // 拒绝错误期间 | Verifica las fechas fuera de los límites permitidos.
+    @Test
+    void rechazaPeriodosInvalidos_拒绝错误期间() {
+        Contribuyente_纳税人 titular_纳税人 = nuevoTitular_创建测试纳税人();
+        Long titularId_纳税人编号 = titular_纳税人.getId();
+
+        assertThatThrownBy(() -> facturas_发票服务.filtrar_按条件筛选(titularId_纳税人编号, 999, null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ejercicio");
+        assertThatThrownBy(() -> declaraciones_申报服务.calcularYGuardar_计算并保存(titularId_纳税人编号, 10000, 4))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ejercicio");
+        assertThatThrownBy(() -> declaraciones_申报服务.obtenerDesglosePorTipoIva_按税率汇总(
+                titularId_纳税人编号, 2026, 0))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("trimestre");
+        assertThatThrownBy(() -> excel_表格导出.exportarLibrosIva_导出增值税账簿(titularId_纳税人编号, 2026, 5))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("trimestre");
+        assertThat(declaraciones_申报服务.obtenerPorContribuyente_按纳税人查询(titularId_纳税人编号)).isEmpty();
+    }
+
+    // 提示且不写入 | Comprueba los avisos cuando faltan el titular o el periodo correcto.
+    @Test
+    void avisaSinCrearBorrador_提示且不写入() throws Exception {
+        String titular_纳税人编号 = nuevoTitular_创建测试纳税人().getId().toString();
+
+        mockMvc_模拟客户端.perform(get("/facturas").param("ejercicio", "999"))
+                .andExpect(status().isOk()).andExpect(model().attributeExists("error"));
+        mockMvc_模拟客户端.perform(get("/declaraciones").param("trimestre", "5"))
+                .andExpect(status().isOk()).andExpect(model().attributeExists("error"))
+                .andExpect(model().attributeDoesNotExist("desglose"));
+        mockMvc_模拟客户端.perform(post("/declaraciones/calcular").param("contribuyenteId", titular_纳税人编号)
+                        .param("ejercicio", "10000").param("trimestre", "1"))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
+        mockMvc_模拟客户端.perform(get("/declaraciones/exportar").param("contribuyenteId", titular_纳税人编号)
+                        .param("ejercicio", "2026").param("trimestre", "0"))
+                .andExpect(status().isBadRequest()).andExpect(header().doesNotExist("Content-Disposition"));
+        mockMvc_模拟客户端.perform(get("/declaraciones/exportar").param("contribuyenteId", Long.toString(Long.MAX_VALUE))
+                        .param("ejercicio", "2026").param("trimestre", "1"))
+                .andExpect(status().isBadRequest()).andExpect(header().doesNotExist("Content-Disposition"));
+        assertThat(declaraciones_申报服务.obtenerPorContribuyente_按纳税人查询(Long.valueOf(
+                titular_纳税人编号))).isEmpty();
+    }
+
+    // 空季度不生成草稿 | Impide guardar un trimestre sin facturas.
+    @Test
+    void trimestreVacio_空季度不生成草稿() {
+        Long titularId_纳税人编号 = nuevoTitular_创建测试纳税人().getId();
+        assertThatThrownBy(() -> declaraciones_申报服务.calcularYGuardar_计算并保存(titularId_纳税人编号, 2026, 1))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("facturas");
+        assertThat(declaraciones_申报服务.obtenerPorContribuyente_按纳税人查询(titularId_纳税人编号)).isEmpty();
+    }
+
+    // 确认与舍入 | Verifica el bloqueo inicial, el redondeo y el resultado negativo.
+    @Test
+    void deduccionYRedondeo_确认与舍入() throws Exception {
+        Long titularId_纳税人编号 = nuevoTitular_创建测试纳税人().getId();
+        String titular_纳税人编号 = titularId_纳税人编号.toString();
+        mockMvc_模拟客户端.perform(formularioRecibida_构造收票表单(titular_纳税人编号))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("mensaje"));
+
+        Factura_发票 pendiente_待确认项 = facturas_发票服务.obtenerPorContribuyente_按纳税人查询(
+                titularId_纳税人编号).get(0);
+        assertThat(pendiente_待确认项.getCuotaDeducible()).isEqualByComparingTo("0.00");
+        mockMvc_模拟客户端.perform(get("/declaraciones").param("contribuyenteId", titular_纳税人编号)
+                        .param("ejercicio", "2026").param("trimestre", "1"))
+                .andExpect(status().isOk()).andExpect(model().attributeDoesNotExist("desglose"))
+                .andExpect(content().string(containsString(pendiente_待确认项.getNumero())));
+        mockMvc_模拟客户端.perform(post("/declaraciones/calcular").param("contribuyenteId", titular_纳税人编号)
+                        .param("ejercicio", "2026").param("trimestre", "1"))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
+        mockMvc_模拟客户端.perform(get("/declaraciones/exportar").param("contribuyenteId", titular_纳税人编号)
+                        .param("ejercicio", "2026").param("trimestre", "2"))
+                .andExpect(status().isConflict()).andExpect(header().doesNotExist("Content-Disposition"));
+        assertThat(declaraciones_申报服务.obtenerPorContribuyente_按纳税人查询(titularId_纳税人编号)).isEmpty();
+
+        mockMvc_模拟客户端.perform(formularioRecibida_构造收票表单(titular_纳税人编号).param("id",
+                pendiente_待确认项.getId().toString())
+                        .param("deduccionConfirmada", "true"))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
+        mockMvc_模拟客户端.perform(formularioRecibida_构造收票表单(titular_纳税人编号).param("id",
+                pendiente_待确认项.getId().toString())
+                        .param("porcentajeDeducible", "50").param("deduccionConfirmada", "true"))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("mensaje"));
+        Declaracion_申报草稿 borrador_草稿 = declaraciones_申报服务.calcularYGuardar_计算并保存(
+                titularId_纳税人编号, 2026, 1);
+        assertThat(borrador_草稿.getIvaDeducible()).isEqualByComparingTo("10.51");
+        assertThat(borrador_草稿.getResultado()).isEqualByComparingTo("-10.51");
+        mockMvc_模拟客户端.perform(get("/declaraciones/exportar").param("contribuyenteId", titular_纳税人编号)
+                        .param("ejercicio", "2026").param("trimestre", "2"))
+                .andExpect(status().isOk()).andExpect(header().exists("Content-Disposition"));
+    }
+
+    // 区分零和未确认 | Distingue un cero confirmado de una propuesta sin confirmar.
+    @Test
+    void ceroConfirmado_区分零和未确认() throws Exception {
+        Long titularId_纳税人编号 = nuevoTitular_创建测试纳税人().getId();
+        String titular_纳税人编号 = titularId_纳税人编号.toString();
+        mockMvc_模拟客户端.perform(formularioRecibida_构造收票表单(titular_纳税人编号).param("porcentajeDeducible",
+                "100"))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("mensaje"));
+        Long facturaId_发票编号 = facturas_发票服务.obtenerPorContribuyente_按纳税人查询(
+                titularId_纳税人编号).get(0).getId();
+
+        assertThatThrownBy(() -> declaraciones_申报服务.calcularYGuardar_计算并保存(titularId_纳税人编号, 2026, 1))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("PENDIENTE-1");
+        mockMvc_模拟客户端.perform(formularioRecibida_构造收票表单(titular_纳税人编号).param("id",
+                facturaId_发票编号.toString())
+                        .param("porcentajeDeducible", "0").param("deduccionConfirmada", "true"))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("mensaje"));
+
+        assertThat(declaraciones_申报服务.calcularYGuardar_计算并保存(titularId_纳税人编号, 2026, 1).getResultado())
+                .isEqualByComparingTo("0.00");
+    }
+
+    // 拦截过期草稿 | Rechaza una revisión si las facturas han cambiado.
+    @Test
+    void bloqueaRevisionObsoleta_拦截过期草稿() throws Exception {
+        Contribuyente_纳税人 titular_纳税人 = nuevoTitular_创建测试纳税人();
+        guardarExpedida_保存测试销票(titular_纳税人, "VENTA-1", LocalDate.of(2026, 3, 1));
+        Declaracion_申报草稿 borrador_草稿 = declaraciones_申报服务.calcularYGuardar_计算并保存(
+                titular_纳税人.getId(), 2026, 1);
+        String declaracionId_申报编号 = borrador_草稿.getId().toString();
+
+        mockMvc_模拟客户端.perform(formularioRecibida_构造收票表单(titular_纳税人.getId().toString()))
+                .andExpect(flash().attributeExists("mensaje"));
+
+        mockMvc_模拟客户端.perform(post("/declaraciones/revisar").param("id", declaracionId_申报编号))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
+        assertThat(borrador_草稿.getEstado()).isEqualTo(Declaracion_申报草稿.ESTADO_BORRADOR_草稿状态);
+        assertThat(borrador_草稿.getResultado()).isEqualByComparingTo("21.00");
+
+        Factura_发票 recibida_收票 = facturas_发票服务.obtenerPorContribuyente_按纳税人查询(
+                titular_纳税人.getId()).get(0);
+        mockMvc_模拟客户端.perform(formularioRecibida_构造收票表单(titular_纳税人.getId().toString()).param("id",
+                recibida_收票.getId().toString())
+                        .param("porcentajeDeducible", "50").param("deduccionConfirmada", "true"))
+                .andExpect(flash().attributeExists("mensaje"));
+
+        mockMvc_模拟客户端.perform(post("/declaraciones/revisar").param("id", declaracionId_申报编号))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("error"));
+        assertThat(borrador_草稿.getEstado()).isEqualTo(Declaracion_申报草稿.ESTADO_BORRADOR_草稿状态);
+        assertThat(borrador_草稿.getResultado()).isEqualByComparingTo("21.00");
+    }
+
+    // 创建测试纳税人 | Da de alta un titular para el caso de prueba.
+    private Contribuyente_纳税人 nuevoTitular_创建测试纳税人() {
+        return contribuyentes_纳税人服务.guardar_保存纳税人(new Contribuyente_纳税人("23456789D",
+                "Titular de pruebas", "Diseño", null));
+    }
+
+    // 保存测试销票 | Prepara una venta de importe conocido.
+    private Factura_发票 guardarExpedida_保存测试销票(Contribuyente_纳税人 titular_纳税人,
+            String numero_票号, LocalDate fecha_日期) {
+        return facturas_发票服务.guardar_保存发票(new Factura_发票(titular_纳税人,
+                Factura_发票.TIPO_EXPEDIDA_开具类型, numero_票号, fecha_日期,
+                "Cliente", new BigDecimal("100.00"), new BigDecimal("21"), null));
+    }
+
+    // 构造收票表单 | Prepara la petición para comprobar la deducción.
+    private MockHttpServletRequestBuilder formularioRecibida_构造收票表单(String contribuyenteId_纳税人编号) {
+        return post("/facturas/guardar").param("contribuyenteId", contribuyenteId_纳税人编号)
+                .param("tipo", Factura_发票.TIPO_RECIBIDA_收到类型).param("numero", "PENDIENTE-1")
+                .param("fecha", "2026-03-31").param("contraparte", "Proveedor de pruebas")
+                .param("baseImponible", "100.05").param("tipoIva", "21");
+    }
+
+    // 验证业务与导出 | Recorre los servicios desde el alta hasta la descarga.
+    @Test
+    void serviciosYExportacion_验证业务与导出() throws Exception {
+        // 1. 登记、编辑和校验纳税人 | 1. Alta, edición y validaciones de contribuyente.
+        assertThatThrownBy(() -> contribuyentes_纳税人服务.guardar_保存纳税人(
+                new Contribuyente_纳税人("MAL", "Error", "Test", null)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        Contribuyente_纳税人 titular_纳税人 = contribuyentes_纳税人服务.guardar_保存纳税人(
+                new Contribuyente_纳税人("B99887766", "Empresa Test S.L.", "Consultoría", " ", "test@empresa.es"));
+        assertThat(titular_纳税人.getRegimenFiscal()).isEqualTo(Contribuyente_纳税人.REGIMEN_GENERAL_一般税制);
+
+        titular_纳税人.setActividad("Consultoría IT");
+        contribuyentes_纳税人服务.guardar_保存纳税人(titular_纳税人);
+        assertThat(contribuyentes_纳税人服务.obtenerPorId_按编号查询(titular_纳税人.getId()))
+                .get().extracting(Contribuyente_纳税人::getActividad).isEqualTo("Consultoría IT");
+
+        assertThatThrownBy(() -> contribuyentes_纳税人服务.guardar_保存纳税人(
+                new Contribuyente_纳税人("b99887766", "Duplicada", "Otra", null)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        // 2. 检查发票的错误输入 | 2. Validaciones de factura.
+        assertThatThrownBy(() -> facturas_发票服务.guardar_保存发票(new Factura_发票(
+                titular_纳税人, Factura_发票.TIPO_EXPEDIDA_开具类型, " ", LocalDate.of(2026, 10, 10),
+                "Cliente", new BigDecimal("100"), new BigDecimal("21"), null)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThatThrownBy(() -> facturas_发票服务.guardar_保存发票(new Factura_发票(
+                titular_纳税人, Factura_发票.TIPO_EXPEDIDA_开具类型, "F-ERR", LocalDate.of(2026, 10, 10),
+                "Cliente", BigDecimal.ZERO, new BigDecimal("21"), null)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThatThrownBy(() -> facturas_发票服务.guardar_保存发票(new Factura_发票(
+                titular_纳税人, Factura_发票.TIPO_EXPEDIDA_开具类型, "F-ERR", LocalDate.of(2026, 10, 10),
+                "Cliente", new BigDecimal("100"), new BigDecimal("15"), null)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThatThrownBy(() -> facturas_发票服务.guardar_保存发票(new Factura_发票(
+                titular_纳税人, Factura_发票.TIPO_RECIBIDA_收到类型, "R-ERR", LocalDate.of(2026, 10, 10),
+                "Prov", new BigDecimal("100"), new BigDecimal("21"), new BigDecimal("150"), null)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        // 3. 开票、收票、部分抵扣、筛选与查重 | 3. Facturas expedidas, recibidas con % deducible, filtro trimestral y anti-duplicados.
+        Factura_发票 expedida21_税率21销票 = facturas_发票服务.guardar_保存发票(new Factura_发票(
+                titular_纳税人, Factura_发票.TIPO_EXPEDIDA_开具类型, "F-001", LocalDate.of(2026, 10, 10),
+                "Cliente A", new BigDecimal("1000.00"), new BigDecimal("21"), "Servicio Q4"));
+
+        Factura_发票 expedida10_税率10销票 = facturas_发票服务.guardar_保存发票(new Factura_发票(
+                titular_纳税人, Factura_发票.TIPO_EXPEDIDA_开具类型, "F-002", LocalDate.of(2026, 2, 10),
+                "Cliente B", new BigDecimal("500.00"), new BigDecimal("10"), "Servicio Q1"));
+
+        Factura_发票 recibida50_半额抵扣收票 = facturas_发票服务.guardar_保存发票(new Factura_发票(
+                titular_纳税人, Factura_发票.TIPO_RECIBIDA_收到类型, "R-001", LocalDate.of(2026, 10, 15),
+                "Proveedor B", new BigDecimal("400.00"), new BigDecimal("21"), new BigDecimal("50"), "Gasto 50% Q4"));
+
+        assertThat(expedida21_税率21销票.getCuotaIva()).isEqualByComparingTo("210.00");
+        assertThat(expedida21_税率21销票.getCuotaDeducible()).isEqualByComparingTo("0.00");
+        assertThat(recibida50_半额抵扣收票.getCuotaIva()).isEqualByComparingTo("84.00");
+        assertThat(recibida50_半额抵扣收票.getCuotaDeducible()).isEqualByComparingTo("42.00");
+        assertThat(recibida50_半额抵扣收票.getTotal()).isEqualByComparingTo("484.00");
+
+        recibida50_半额抵扣收票.setDescripcion("Gasto 50% actualizado");
+        facturas_发票服务.guardar_保存发票(recibida50_半额抵扣收票);
+
+        assertThatThrownBy(() -> facturas_发票服务.guardar_保存发票(new Factura_发票(
+                titular_纳税人, Factura_发票.TIPO_EXPEDIDA_开具类型, "f-001", LocalDate.of(2026, 10, 20),
+                "Otro cliente", new BigDecimal("100.00"), new BigDecimal("21"), null)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(facturas_发票服务.filtrar_按条件筛选(titular_纳税人.getId(), 2026, 4)).hasSize(2);
+        assertThat(facturas_发票服务.filtrar_按条件筛选(null, 2026, 1)).contains(expedida10_税率10销票);
+        assertThat(facturas_发票服务.filtrar_按条件筛选(titular_纳税人.getId(), null, null)).hasSize(3);
+        assertThat(facturas_发票服务.filtrar_按条件筛选(null, null, null)).hasSize(3);
+
+        // 4. 按税率汇总并生成 303 草稿 | 4. Desglose por tipo de IVA y declaración Modelo 303.
+        List<ResumenIva_税率汇总> desgloseQ4_第四季明细 =
+                declaraciones_申报服务.obtenerDesglosePorTipoIva_按税率汇总(titular_纳税人.getId(), 2026, 4);
+        assertThat(desgloseQ4_第四季明细).hasSize(3);
+        ResumenIva_税率汇总 linea21_税率明细 = desgloseQ4_第四季明细.get(2);
+        assertThat(linea21_税率明细.tipoIva()).isEqualTo(21);
+        assertThat(linea21_税率明细.ivaDevengado()).isEqualByComparingTo("210.00");
+        assertThat(linea21_税率明细.ivaDeducible()).isEqualByComparingTo("42.00");
+
+        Declaracion_申报草稿 declaracion_申报记录 = declaraciones_申报服务.calcularYGuardar_计算并保存(
+                titular_纳税人.getId(), 2026, 4);
+        assertThat(declaracion_申报记录.getModelo()).isEqualTo(Declaracion_申报草稿.MODELO_303_表单编号);
+        assertThat(declaracion_申报记录.getIvaDevengado()).isEqualByComparingTo("210.00");
+        assertThat(declaracion_申报记录.getIvaDeducible()).isEqualByComparingTo("42.00");
+        assertThat(declaracion_申报记录.getResultado()).isEqualByComparingTo("168.00");
+        assertThat(declaracion_申报记录.getEstado()).isEqualTo(Declaracion_申报草稿.ESTADO_BORRADOR_草稿状态);
+
+        declaraciones_申报服务.marcarRevisada_标为已复核(declaracion_申报记录.getId());
+        assertThat(declaraciones_申报服务.obtenerPorId_按编号查询(declaracion_申报记录.getId()))
+                .get().extracting(Declaracion_申报草稿::getEstado).isEqualTo(
+                        Declaracion_申报草稿.ESTADO_REVISADA_已复核状态);
+
+        // 5. 导出截至第四季度的累计账簿 | 5. Exportación Excel acumulada hasta Q4.
+        byte[] xlsx_表格数据 = excel_表格导出.exportarLibrosIva_导出增值税账簿(titular_纳税人.getId(), 2026, 4);
+        try (XSSFWorkbook workbook_工作簿 = new XSSFWorkbook(new ByteArrayInputStream(xlsx_表格数据))) {
+            assertThat(workbook_工作簿.getSheet("EXPEDIDAS")).isNotNull();
+            assertThat(workbook_工作簿.getSheet("RECIBIDAS")).isNotNull();
+            assertThat(workbook_工作簿.getSheet("EXPEDIDAS").getPhysicalNumberOfRows()).isEqualTo(3);
+            assertThat(workbook_工作簿.getSheet("RECIBIDAS").getPhysicalNumberOfRows()).isEqualTo(2);
+            assertThat(workbook_工作簿.getSheet("RECIBIDAS").getRow(1).getCell(7).getNumericCellValue()).isEqualTo(42.0);
+        }
+
+        // 6. 按依赖顺序清理样例 | 6. Eliminaciones limpias.
+        declaraciones_申报服务.eliminar_删除记录(declaracion_申报记录.getId());
+        facturas_发票服务.eliminar_删除发票(expedida10_税率10销票.getId());
+        assertThat(declaraciones_申报服务.obtenerPorContribuyente_按纳税人查询(titular_纳税人.getId())).isEmpty();
+    }
+
+    /*
+     * 验证表单与请求方式 | Comprueba consultas, cambios, borrados y descargas por HTTP.
+     *     1. 通过表单新增和编辑测试记录 | Crea y edita los registros de prueba mediante formularios.
+     *     2. 验证 GET 不能复核或删除 | Comprueba que GET no permite revisar ni borrar.
+     *     3. 用 POST 完成复核及清理 | Revisa y elimina mediante POST.
+     */
+    @Test
+    void formulariosYMetodos_验证表单与请求方式() throws Exception {
+        mockMvc_模拟客户端.perform(get("/"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/contribuyentes"));
+
+        mockMvc_模拟客户端.perform(post("/contribuyentes/guardar")
+                        .param("nif", "INVALIDO")
+                        .param("nombre", "Error")
+                        .param("actividad", "Pruebas"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("error"));
+
+        mockMvc_模拟客户端.perform(post("/contribuyentes/guardar")
+                        .param("nif", "12345678Z")
+                        .param("nombre", "Ana Web")
+                        .param("actividad", "Diseño")
+                        .param("email", "ana@web.es"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("mensaje"));
+
+        Contribuyente_纳税人 c_纳税人 = contribuyentes_纳税人服务.obtenerTodos_查询全部().get(0);
+
+        mockMvc_模拟客户端.perform(get("/contribuyentes"))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeExists("contribuyentes"));
+
+        mockMvc_模拟客户端.perform(get("/contribuyentes/editar").param("id", c_纳税人.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeExists("contribuyenteEditar"));
+
+        mockMvc_模拟客户端.perform(post("/contribuyentes/guardar")
+                        .param("id", c_纳税人.getId().toString())
+                        .param("nif", c_纳税人.getNif())
+                        .param("nombre", "Ana Web Actualizada")
+                        .param("actividad", "Diseño Web"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("mensaje"));
+
+        mockMvc_模拟客户端.perform(post("/facturas/guardar")
+                        .param("contribuyenteId", c_纳税人.getId().toString())
+                        .param("tipo", Factura_发票.TIPO_EXPEDIDA_开具类型)
+                        .param("numero", "WEB-001")
+                        .param("fecha", "2026-10-12")
+                        .param("contraparte", "Cliente Web")
+                        .param("baseImponible", "200.00")
+                        .param("tipoIva", "21")
+                        .param("descripcion", "Web"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("mensaje"));
+
+        mockMvc_模拟客户端.perform(post("/facturas/guardar")
+                        .param("contribuyenteId", c_纳税人.getId().toString())
+                        .param("tipo", Factura_发票.TIPO_EXPEDIDA_开具类型)
+                        .param("numero", "WEB-001")
+                        .param("fecha", "2026-10-12")
+                        .param("contraparte", "Cliente Web")
+                        .param("baseImponible", "200.00")
+                        .param("tipoIva", "21"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("error"));
+
+        Factura_发票 f_发票 = facturas_发票服务.obtenerTodas_查询全部().get(0);
+
+        mockMvc_模拟客户端.perform(get("/facturas")
+                        .param("contribuyenteId", c_纳税人.getId().toString())
+                        .param("ejercicio", "2026")
+                        .param("trimestre", "4"))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeExists("facturas"));
+
+        mockMvc_模拟客户端.perform(get("/facturas/editar").param("id", f_发票.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeExists("facturaEditar"));
+
+        mockMvc_模拟客户端.perform(post("/facturas/guardar")
+                        .param("id", f_发票.getId().toString())
+                        .param("contribuyenteId", c_纳税人.getId().toString())
+                        .param("tipo", Factura_发票.TIPO_EXPEDIDA_开具类型)
+                        .param("numero", "WEB-001")
+                        .param("fecha", "2026-10-12")
+                        .param("contraparte", "Cliente Web Mod")
+                        .param("baseImponible", "300.00")
+                        .param("tipoIva", "21"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("mensaje"));
+
+        mockMvc_模拟客户端.perform(post("/declaraciones/calcular")
+                        .param("contribuyenteId", c_纳税人.getId().toString())
+                        .param("ejercicio", "2026")
+                        .param("trimestre", "4"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("mensaje"));
+
+        mockMvc_模拟客户端.perform(get("/declaraciones")
+                        .param("contribuyenteId", c_纳税人.getId().toString())
+                        .param("ejercicio", "2026")
+                        .param("trimestre", "4"))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeExists("desglose", "declaraciones"))
+                .andExpect(model().attribute("totalResultado", new BigDecimal("63.00")));
+
+        Declaracion_申报草稿 d_申报草稿 = declaraciones_申报服务.obtenerTodas_查询全部().get(0);
+
+        // 这四个 GET 都应返回 405，不能改变业务数据 | Las cuatro consultas deben devolver 405 sin modificar los registros.
+        mockMvc_模拟客户端.perform(get("/declaraciones/revisar").param("id", d_申报草稿.getId().toString()))
+                .andExpect(status().isMethodNotAllowed());
+        mockMvc_模拟客户端.perform(get("/declaraciones/eliminar").param("id", d_申报草稿.getId().toString()))
+                .andExpect(status().isMethodNotAllowed());
+        mockMvc_模拟客户端.perform(get("/facturas/eliminar").param("id", f_发票.getId().toString()))
+                .andExpect(status().isMethodNotAllowed());
+        mockMvc_模拟客户端.perform(get("/contribuyentes/eliminar").param("id", c_纳税人.getId().toString()))
+                .andExpect(status().isMethodNotAllowed());
+        assertThat(d_申报草稿.getEstado()).isEqualTo(Declaracion_申报草稿.ESTADO_BORRADOR_草稿状态);
+
+        mockMvc_模拟客户端.perform(post("/declaraciones/revisar").param("id", d_申报草稿.getId().toString()))
+                .andExpect(flash().attributeExists("mensaje"));
+        assertThat(d_申报草稿.getEstado()).isEqualTo(Declaracion_申报草稿.ESTADO_REVISADA_已复核状态);
+
+        mockMvc_模拟客户端.perform(get("/declaraciones/exportar")
+                        .param("contribuyenteId", c_纳税人.getId().toString())
+                        .param("ejercicio", "2026")
+                        .param("trimestre", "4"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type",
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+
+        mockMvc_模拟客户端.perform(post("/declaraciones/eliminar").param("id", d_申报草稿.getId().toString()))
+                .andExpect(status().is3xxRedirection());
+        mockMvc_模拟客户端.perform(post("/facturas/eliminar").param("id", f_发票.getId().toString()))
+                .andExpect(status().is3xxRedirection());
+        mockMvc_模拟客户端.perform(post("/contribuyentes/eliminar").param("id", c_纳税人.getId().toString()))
+                .andExpect(status().is3xxRedirection());
+    }
+}

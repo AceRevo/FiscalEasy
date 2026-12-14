@@ -1,0 +1,70 @@
+/*
+ * 纳税人服务 | Aplica las reglas de alta y edición.
+ *     1. 统一并校验税号 | Normaliza y valida el NIF.
+ *     2. 避免不同纳税人共用同一税号 | Evita asignar el mismo NIF a dos titulares.
+ */
+
+package com.fiscaleasy.service;
+
+import com.fiscaleasy.model.Contribuyente_纳税人;
+import com.fiscaleasy.repository.ContribuyenteRepo_纳税人;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+@Service
+public class Contribuyentes_纳税人服务 {
+
+    private static final Pattern PATRON_NIF_税号格式 = Pattern.compile(
+            "^[0-9XYZ][0-9]{7}[A-Z]$|^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]$");
+
+    private final ContribuyenteRepo_纳税人 titularesRepo_纳税人仓库;
+
+    public Contribuyentes_纳税人服务(
+            ContribuyenteRepo_纳税人 titularesRepo_纳税人仓库) {
+        this.titularesRepo_纳税人仓库 = titularesRepo_纳税人仓库;
+    }
+
+    // 查询全部 | Devuelve todos los contribuyentes.
+    public List<Contribuyente_纳税人> obtenerTodos_查询全部() {
+        return titularesRepo_纳税人仓库.findAll();
+    }
+
+    // 按编号查询 | Devuelve un valor opcional cuando el identificador puede no existir.
+    public Optional<Contribuyente_纳税人> obtenerPorId_按编号查询(Long id_编号) {
+        return titularesRepo_纳税人仓库.findById(id_编号);
+    }
+
+    /*
+     * 保存纳税人 | Normaliza el NIF y comprueba que pertenezca a un único titular.
+     *     1. 去除税号两端空格并转成大写 | Recorta el NIF y lo pasa a mayúsculas.
+     *     2. 未选税制时使用一般税制 | Aplica el régimen general si no se ha indicado otro.
+     *     3. 编辑时排除记录自身再判断重复 | Excluye la propia ficha al comprobar duplicados.
+     */
+    public Contribuyente_纳税人 guardar_保存纳税人(Contribuyente_纳税人 contribuyente_纳税人) {
+        String nifNormalizado_标准税号 = contribuyente_纳税人.getNif() == null ? ""
+                : contribuyente_纳税人.getNif().trim().toUpperCase();
+        if (!PATRON_NIF_税号格式.matcher(nifNormalizado_标准税号).matches()) {
+            throw new IllegalArgumentException("Formato de NIF no válido (ej: 12345678Z o B12345674).");
+        }
+        contribuyente_纳税人.setNif(nifNormalizado_标准税号);
+
+        if (contribuyente_纳税人.getRegimenFiscal() == null || contribuyente_纳税人.getRegimenFiscal().isBlank()) {
+            contribuyente_纳税人.setRegimenFiscal(Contribuyente_纳税人.REGIMEN_GENERAL_一般税制);
+        }
+
+        Optional<Contribuyente_纳税人> existente_已有记录 = titularesRepo_纳税人仓库.findByNif(
+                nifNormalizado_标准税号);
+        if (existente_已有记录.isPresent() && !existente_已有记录.get().getId().equals(contribuyente_纳税人.getId())) {
+            throw new IllegalArgumentException("Ya existe un contribuyente con ese NIF.");
+        }
+        return titularesRepo_纳税人仓库.save(contribuyente_纳税人);
+    }
+
+    // 删除记录 | Elimina el registro identificado por su clave.
+    public void eliminar_删除记录(Long id_编号) {
+        titularesRepo_纳税人仓库.deleteById(id_编号);
+    }
+}

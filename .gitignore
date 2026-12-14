@@ -1,0 +1,38 @@
+# Compilación, IDE y herramientas locales
+target/
+out/
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.local/
+.sonar/
+.scannerwork/
+*.log
+.DS_Store
+Thumbs.db
+
+# Material de clase y paquetes de entrega locales
+/docs/
+/entrega/
+/README.local.md
+
+# Configuración privada y documentos de prueba locales
+.env
+.env.*
+application-local.*
+application-*.local.*
+/ejemplos.json
+/uploads/
+/backups/
+*.pem
+*.key
+*.p12
+*.jks
+*.mv.db
+*.sql.gz
+*.pdf
+*.xlsx
+*.zip

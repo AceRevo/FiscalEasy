@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<!--/* 选择季度并复核申报 | Consulta y revisa los borradores del trimestre. */-->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/navbar_导航栏 :: head('IVA trimestral')}"><title>IVA trimestral</title></head>
+<body>
+<div th:replace="~{fragments/navbar_导航栏 :: barra('declaraciones')}"></div>
+<main id="principal">
+    <header class="page-heading">
+        <div>
+            <h1>IVA trimestral</h1>
+            <p>Consulta el trimestre y prepara el borrador interno del modelo 303.</p>
+        </div>
+        <a class="button" href="#historial">Ver historial</a>
+    </header>
+
+    <div th:if="${mensaje}" class="alert success" role="status" th:text="${mensaje}"></div>
+    <div th:if="${error}" class="alert" role="alert" th:classappend="${revisarFacturas} ? 'warning' : 'danger'">
+        <span th:text="${error}"></span>
+        <a th:if="${revisarFacturas}"
+            th:href="@{/facturas(contribuyenteId=${contribuyenteId},ejercicio=${ejercicio},trimestre=${trimestre})}"
+            class="block">Ver las facturas del trimestre</a>
+        <ul class="pending-list" th:if="${deduccionesPendientes != null}">
+            <li th:each="pendiente : ${deduccionesPendientes}">
+                <a th:href="@{/facturas/editar(id=${pendiente.id})} + '#formulario-factura'"
+                    th:text="|Confirmar deducción · ${pendiente.numero}|"></a>
+            </li>
+        </ul>
+    </div>
+
+    <!--/* 按期间预览，提交后才创建草稿 | Consulta por periodo y genera el borrador al enviar el formulario. */-->
+    <section class="panel padded" aria-labelledby="periodo-titulo">
+        <h2 id="periodo-titulo">Período de trabajo</h2>
+        <div th:if="${#lists.isEmpty(contribuyentes)}">
+            <p>Añade un contribuyente para consultar el IVA.</p>
+            <a class="button primary" th:href="@{/contribuyentes} + '#formulario-contribuyente'">Añadir contribuyente</a>
+        </div>
+        <form th:unless="${#lists.isEmpty(contribuyentes)}" th:action="@{/declaraciones}" method="get" class="control-grid">
+            <th:block th:replace="~{fragments/comunes_共用片段 :: periodo('periodo', true)}"></th:block>
+            <button type="submit" class="button">Ver desglose</button>
+            <div class="actions">
+                <button type="submit" th:attr="formaction=@{/declaraciones/calcular}"
+                    formmethod="post">Calcular borrador</button>
+                <button type="submit" class="button accent" th:attr="formaction=@{/declaraciones/exportar}">
+                    Descargar libros acumulados
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <th:block th:if="${desglose != null}">
+        <dl th:replace="~{fragments/comunes_共用片段 :: resumen(${totalDevengado}, ${totalDeducible},
+            ${totalResultado}, 'Resultado estimado')}"></dl>
+        <p class="alert warning" th:if="${totalResultado.signum() < 0}">
+            Resultado estimado negativo. Revisa este borrador antes de decidir cómo tratar el saldo.
+        </p>
+        <!--/* 合计来自同一组税率明细 | Los totales proceden del mismo desglose por tipo. */-->
+        <section class="panel" aria-labelledby="desglose-titulo">
+            <div class="panel-heading"><h2 id="desglose-titulo">Desglose por tipo de IVA</h2></div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla de desglose por tipo de IVA">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">Tipo IVA</th>
+                            <th scope="col" class="numeric">Base expedida (€)</th>
+                            <th scope="col" class="numeric">IVA devengado (€)</th>
+                            <th scope="col" class="numeric">Base recibida (€)</th>
+                            <th scope="col" class="numeric">IVA deducible (€)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="linea : ${desglose}">
+                            <th scope="row" th:text="|${linea.tipoIva}%|"></th>
+                            <td class="numeric" th:text="${linea.baseExpedida}"></td>
+                            <td class="numeric" th:text="${linea.ivaDevengado}"></td>
+                            <td class="numeric" th:text="${linea.baseRecibida}"></td>
+                            <td class="numeric" th:text="${linea.ivaDeducible}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </th:block>
+
+    <!--/* 历史草稿可以下载，复核和删除要用 | POST El historial permite descargas y exige POST para revisar o eliminar. */-->
+    <section class="panel" id="historial" aria-labelledby="historial-titulo">
+        <div class="panel-heading"><h2 id="historial-titulo">Historial de borradores</h2></div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla del historial de borradores">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Período</th>
+                        <th scope="col">Contribuyente</th>
+                        <th scope="col" class="numeric">Devengado (€)</th>
+                        <th scope="col" class="numeric">Deducible (€)</th>
+                        <th scope="col" class="numeric">Resultado (€)</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="d : ${declaraciones}">
+                        <th scope="row">
+                            <span th:text="|${d.trimestre}T · ${d.ejercicio}|"></span>
+                            <small th:text="${d.fechaCreacion}"></small>
+                            <a class="mobile" th:if="${d.preparacion != null}"
+                                th:href="@{/declaraciones/preparacion(id=${d.id})}">Preparación</a>
+                        </th>
+                        <td th:text="${d.contribuyente.nombre}"></td>
+                        <td class="numeric" th:text="${d.ivaDevengado}"></td>
+                        <td class="numeric" th:text="${d.ivaDeducible}"></td>
+                        <td class="numeric total" th:text="${d.resultado}"></td>
+                        <td>
+                            <span th:if="${d.estado == 'BORRADOR'}" class="status status-pending">Borrador</span>
+                            <span th:if="${d.estado == 'REVISADA'}" class="status status-ok">Revisada</span>
+                        </td>
+                        <td>
+                            <div class="actions">
+                                <a th:if="${d.preparacion != null}" th:href="@{/declaraciones/preparacion(id=${d.id})}"
+                                    class="button accent desktop">Preparación</a>
+                                <form th:if="${d.estado == 'BORRADOR' and d.preparacion != null}"
+                                      th:action="@{/declaraciones/revisar}" method="post">
+                                    <button type="submit" class="button" name="id" th:value="${d.id}">Revisar</button>
+                                </form>
+                                <a th:href="@{/declaraciones/exportar(contribuyenteId=${d.contribuyente.id}, ejercicio=${d.ejercicio}, trimestre=${d.trimestre})}"
+                                    class="button">Libros XLSX</a>
+                                <form th:replace="~{fragments/comunes_共用片段 :: eliminar(@{/declaraciones/eliminar}, ${d.id})}"></form>
+                            </div>
+                            <small th:if="${d.preparacion == null}">
+                                Recalcula para guardar el detalle.
+                            </small>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(declaraciones)}">
+                        <td colspan="7" class="empty-cell">No hay declaraciones guardadas.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

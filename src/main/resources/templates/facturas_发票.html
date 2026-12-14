@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<!--/* 查询和录入发票 | Consulta y registra facturas. */-->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/navbar_导航栏 :: head('Facturas')}"><title>Facturas</title></head>
+<body>
+<div th:replace="~{fragments/navbar_导航栏 :: barra('facturas')}"></div>
+
+<main id="principal">
+    <header class="page-heading">
+        <div><h1>Facturas</h1><p>Consulta importes, originales y deducciones pendientes.</p></div>
+        <div class="actions">
+            <a class="button primary" th:href="@{/facturas/importar}">Importar facturas</a>
+            <a class="button" href="#formulario-factura">Registro manual</a>
+        </div>
+    </header>
+    <th:block th:replace="~{fragments/comunes_共用片段 :: mensajes}"></th:block>
+
+    <!--/* 筛选条件放在查询参数里 | Los criterios de búsqueda viajan en la URL. */-->
+    <section class="panel padded" aria-labelledby="filtro-facturas">
+        <h2 id="filtro-facturas">Filtrar facturas</h2>
+        <form th:action="@{/facturas}" method="get" class="control-grid">
+            <th:block th:replace="~{fragments/comunes_共用片段 :: periodo('filtro', false)}"></th:block>
+            <button type="submit" class="button">Aplicar filtros</button>
+        </form>
+    </section>
+
+    <!--/* 显示税额、抵扣状态和可用操作 | Muestra importes, estado de la deducción y acciones. */-->
+    <section class="panel" aria-labelledby="registro-titulo">
+        <div class="panel-heading">
+            <h2 id="registro-titulo">Registro</h2>
+            <span class="muted" th:text="|${#lists.size(facturas)} ${#lists.size(facturas) == 1 ? 'factura' : 'facturas'}|"></span>
+        </div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla del registro de facturas">
+            <table class="wide">
+                <thead>
+                    <tr>
+                        <th scope="col">Factura</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col">Contraparte</th>
+                        <th scope="col" class="numeric">Base (€)</th>
+                        <th scope="col" class="numeric">IVA</th>
+                        <th scope="col" class="numeric">Deducible (€)</th>
+                        <th scope="col" class="numeric">Total (€)</th>
+                        <th scope="col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="f : ${facturas}" th:attr="data-factura-id=${f.id}">
+                        <th scope="row">
+                            <span class="desktop" th:text="${f.numero}"></span>
+                            <a class="mobile" th:href="@{/facturas/editar(id=${f.id})} + '#formulario-factura'"
+                                th:text="${f.numero}"></a>
+                            <small th:text="${f.fecha}"></small>
+                        </th>
+                        <td>
+                            <span th:if="${f.tipo == 'EXPEDIDA'}" class="status status-ok">Expedida</span>
+                            <span th:if="${f.tipo == 'RECIBIDA'}" class="status">Recibida</span>
+                        </td>
+                        <td>
+                            <span th:text="${f.contraparte}"></span>
+                            <small th:if="${f.nifProveedor != null}" th:text="${f.nifProveedor}"></small>
+                            <small th:text="|Titular · ${f.contribuyente.nombre}|"></small>
+                        </td>
+                        <td class="numeric" th:text="${f.baseImponible}"></td>
+                        <td class="numeric">
+                            <span th:text="|${f.cuotaIva} €|"></span>
+                            <small th:text="|${f.tipoIva.stripTrailingZeros().toPlainString()} %|"></small>
+                        </td>
+                        <td class="numeric">
+                            <a th:if="${f.deduccionPendiente}" class="status status-pending"
+                                th:href="@{/facturas/editar(id=${f.id})} + '#formulario-factura'">Pendiente de confirmar</a>
+                            <span th:unless="${f.deduccionPendiente}" th:text="${f.cuotaDeducible}"></span>
+                        </td>
+                        <td class="numeric total" th:text="${f.total}"></td>
+                        <td>
+                            <div class="actions">
+                                <a th:href="@{/facturas/editar(id=${f.id})} + '#formulario-factura'" class="button">Editar</a>
+                                <a th:if="${f.documento != null}" th:href="@{/facturas/origen(id=${f.id})}"
+                                    class="button">Origen</a>
+                                <form th:replace="~{fragments/comunes_共用片段 :: eliminar(@{/facturas/eliminar}, ${f.id})}"></form>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(facturas)}">
+                        <td colspan="8" class="empty-cell">No hay facturas registradas para este filtro.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!--/* 收票的抵扣比例和确认选项分别提交 | El porcentaje y la confirmación de una compra son campos distintos. */-->
+    <section class="panel padded" id="formulario-factura" aria-labelledby="edicion-factura">
+        <h2 id="edicion-factura" th:text="${facturaEditar != null ? 'Editar factura' : 'Registrar factura manualmente'}"></h2>
+        <form th:action="@{/facturas/guardar}" method="post" class="fields">
+            <input type="hidden" name="id" th:value="${facturaEditar?.id}">
+            <div>
+                <label for="contribuyenteId">Contribuyente</label>
+                <select id="contribuyenteId" name="contribuyenteId" required>
+                    <option th:each="c : ${contribuyentes}"
+                        th:value="${c.id}"
+                        th:text="|${c.nombre} (${c.nif})|"
+                        th:selected="${facturaEditar != null ? facturaEditar.contribuyente.id == c.id : contribuyenteId == c.id}"></option>
+                </select>
+            </div>
+            <div>
+                <label for="tipo">Tipo</label>
+                <select id="tipo" name="tipo" required>
+                    <option value="EXPEDIDA" th:selected="${facturaEditar?.tipo == 'EXPEDIDA'}">Expedida</option>
+                    <option value="RECIBIDA" th:selected="${facturaEditar?.tipo == 'RECIBIDA'}">Recibida</option>
+                </select>
+            </div>
+            <div>
+                <label for="numero">Número</label>
+                <input type="text" id="numero" name="numero"
+                    th:value="${facturaEditar?.numero}" placeholder="Ej: F-2026-020" required>
+            </div>
+            <div>
+                <label for="fecha">Fecha</label>
+                <input type="date" id="fecha" name="fecha" th:value="${facturaEditar?.fecha}" required>
+            </div>
+            <div>
+                <label for="contraparte">Cliente / Proveedor</label>
+                <input type="text" id="contraparte" name="contraparte"
+                    th:value="${facturaEditar?.contraparte}" required>
+            </div>
+            <div>
+                <label for="nifProveedor">NIF/ID fiscal del proveedor</label>
+                <input type="text" id="nifProveedor" name="nifProveedor"
+                    th:value="${facturaEditar?.nifProveedor}" maxlength="30">
+                <small>Opcional. Solo se usa en facturas recibidas.</small>
+            </div>
+            <div>
+                <label for="baseImponible">Base (€)</label>
+                <input type="number" step="0.01" min="0.01" id="baseImponible" name="baseImponible"
+                    th:value="${facturaEditar?.baseImponible}" required>
+            </div>
+            <div>
+                <label for="tipoIva">Tipo IVA (%)</label>
+                <select id="tipoIva" name="tipoIva" required>
+                    <option value="21" th:selected="${facturaEditar == null or facturaEditar.tipoIva.intValue() == 21}">21%</option>
+                    <option value="10" th:selected="${facturaEditar != null and facturaEditar.tipoIva.intValue() == 10}">10%</option>
+                    <option value="4" th:selected="${facturaEditar != null and facturaEditar.tipoIva.intValue() == 4}">4%</option>
+                </select>
+            </div>
+            <div>
+                <label for="porcentajeDeducible">% Deducible</label>
+                <input type="number" step="0.01" min="0" max="100" id="porcentajeDeducible"
+                    name="porcentajeDeducible"
+                    th:value="${facturaEditar?.porcentajeDeducible}"
+                    title="Solo se aplica a facturas RECIBIDA">
+            </div>
+            <div>
+                <label for="descripcion">Descripción</label>
+                <input type="text" id="descripcion" name="descripcion" th:value="${facturaEditar?.descripcion}">
+            </div>
+            <div class="full deduction-box">
+                <input type="checkbox" id="deduccionConfirmada" name="deduccionConfirmada"
+                    value="true" th:checked="${facturaEditar?.deduccionConfirmada}"
+                    aria-describedby="ayudaDeduccion">
+                <label for="deduccionConfirmada" class="check">
+                    Confirmo el porcentaje deducible de esta factura recibida
+                </label>
+                <div class="help" id="ayudaDeduccion">Si no se deduce nada, confirma un 0 %.</div>
+            </div>
+            <div class="full actions">
+                <button type="submit"
+                    th:text="${facturaEditar != null ? 'Actualizar Factura' : 'Guardar Factura'}"></button>
+                <a th:if="${facturaEditar != null}" th:href="@{/facturas}" class="button">Cancelar</a>
+            </div>
+        </form>
+    </section>
+</main>
+</body>
+</html>

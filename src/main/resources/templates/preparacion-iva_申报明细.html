@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<!--/* 展示计算当时保存的依据 | Muestra la información guardada al calcular. */-->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/navbar_导航栏 :: head('Preparación del IVA')}"><title>Preparación del IVA</title></head>
+<body>
+<div th:replace="~{fragments/navbar_导航栏 :: barra('declaraciones')}"></div>
+<main id="principal" th:with="datos=${preparacion.datos},borrador=${preparacion.borrador}">
+    <a class="breadcrumb-link" th:href="@{/declaraciones(contribuyenteId=${borrador.contribuyente.id},ejercicio=${borrador.ejercicio},trimestre=${borrador.trimestre})}">
+        Volver al trimestre
+    </a>
+    <header class="page-heading">
+        <div>
+            <h1>Borrador interno de IVA</h1>
+            <p th:text="|${datos.titular} · ${datos.nif} · ${datos.inicio} a ${datos.fin}|"></p>
+        </div>
+        <a class="button primary" th:href="@{/declaraciones/preparacion/xlsx(id=${borrador.id})}">
+            Descargar preparación XLSX
+        </a>
+    </header>
+    <p class="alert warning" role="status" th:if="${preparacion.desactualizada}">
+        <strong>Desactualizado.</strong> Esta copia conserva los datos del cálculo anterior. Calcula un nuevo borrador para revisar el trimestre.
+    </p>
+    <dl th:replace="~{fragments/comunes_共用片段 :: resumen(${borrador.ivaDevengado}, ${borrador.ivaDeducible},
+        ${borrador.resultado}, 'Resultado del borrador')}"></dl>
+
+    <!--/* 按原始发票逐行展示金额及来源 | Muestra los importes y el origen de cada factura. */-->
+    <section class="panel" aria-labelledby="calculo-facturas">
+        <header class="panel-heading">
+            <h2 id="calculo-facturas">Facturas del cálculo</h2>
+            <span class="muted" th:text="|${#lists.size(datos.facturas)} ${#lists.size(datos.facturas) == 1 ? 'factura' : 'facturas'}|"></span>
+        </header>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla de facturas del cálculo">
+            <table class="wide">
+                <thead>
+                    <tr>
+                        <th scope="col">Factura</th>
+                        <th scope="col">Fecha y tipo</th>
+                        <th scope="col">Contraparte</th>
+                        <th scope="col">Base y tipo</th>
+                        <th scope="col" class="numeric">Cuota IVA (€)</th>
+                        <th scope="col" class="numeric">% deducible</th>
+                        <th scope="col" class="numeric">Devengado (€)</th>
+                        <th scope="col" class="numeric">Deducible (€)</th>
+                        <th scope="col">Original al importar</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="f : ${datos.facturas}">
+                        <th scope="row" th:text="${f.numero}"></th>
+                        <td th:text="|${f.fecha} · ${f.tipo}|"></td>
+                        <td>
+                            <span th:text="${f.contraparte}"></span>
+                            <small th:if="${f.nifProveedor != null}" th:text="${f.nifProveedor}"></small>
+                        </td>
+                        <td class="nowrap" th:text="|${f.base} € × ${f.tasa} %|"></td>
+                        <td class="numeric" th:text="${f.cuota}"></td>
+                        <td class="numeric" th:text="${f.confirmada ? f.porcentaje : '—'}"></td>
+                        <td class="numeric" th:text="${f.devengado}"></td>
+                        <td class="numeric" th:text="${f.deducible}"></td>
+                        <td>
+                            <details th:if="${f.original != null}">
+                                <summary th:text="${f.original.archivo}"></summary>
+                                <a th:href="@{/facturas/documento(id=${f.original.id})}">Descargar original</a>
+                                <code th:text="${f.original.sha256}"></code>
+                                <small class="source-lines" th:text="${f.original.ubicacion}"></small>
+                            </details>
+                            <span th:unless="${f.original != null}">Sin archivo</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <div class="two-panels">
+        <!--/* 列出需要人工核对的资料 | Enumera los avisos pendientes de revisión. */-->
+        <section class="panel padded" aria-labelledby="avisos-titulo">
+            <h2 id="avisos-titulo">Avisos al calcular</h2>
+            <p th:if="${#lists.isEmpty(datos.incidencias)}">Sin avisos en el momento del cálculo.</p>
+            <ul th:unless="${#lists.isEmpty(datos.incidencias)}">
+                <li th:each="aviso : ${datos.incidencias}" th:text="|${aviso.factura} · ${aviso.detalle}|"></li>
+            </ul>
+        </section>
+
+        <!--/* 保留当次使用的计算规则 | Explica las reglas vigentes en el momento del cálculo. */-->
+        <section class="panel padded" aria-labelledby="reglas-titulo">
+            <h2 id="reglas-titulo" th:text="|Reglas aplicadas · ${datos.regla.version}|"></h2>
+            <ul>
+                <li th:text="${datos.regla.alcance}"></li>
+                <li th:text="${datos.regla.cuota}"></li>
+                <li th:text="${datos.regla.deduccion}"></li>
+                <li th:text="${datos.regla.resultado}"></li>
+                <li th:text="${datos.regla.redondeo}"></li>
+            </ul>
+        </section>
+    </div>
+</main>
+</body>
+</html>

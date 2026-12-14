@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<!--/* 复用页面中的相同片段 | Reutiliza elementos comunes de las vistas. */-->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head><title>Fragmentos de FiscalEasy</title></head>
+<body>
+<!--/* 删除时用 | POST 发送选中记录的编号 Envía el identificador elegido mediante POST. */-->
+<form th:fragment="eliminar(ruta, id)" method="post" th:action="${ruta}">
+    <button type="submit" class="button danger" name="id" th:value="${id}">Eliminar</button>
+</form>
+
+<!--/* 把成功或错误消息反馈给用户 | Comunica el resultado de la operación. */-->
+<th:block th:fragment="mensajes">
+    <div th:if="${mensaje}" class="alert success" role="status" th:text="${mensaje}"></div>
+    <div th:if="${error}" class="alert danger" role="alert" th:text="${error}"></div>
+</th:block>
+
+<!--/* 在多处表单中复用纳税人选项 | Comparte el selector de titulares entre formularios. */-->
+<div th:fragment="titular(id, obligatorio, opcion)">
+    <label th:for="${id}">Contribuyente</label>
+    <select th:id="${id}" name="contribuyenteId" th:required="${obligatorio}">
+        <option th:if="${opcion != null}" value="" th:text="${opcion}"></option>
+        <option th:each="c : ${contribuyentes}" th:value="${c.id}" th:text="${c.nombre}"
+            th:selected="${contribuyenteId == c.id}"></option>
+    </select>
+</div>
+
+<!--/* 添加前缀避免不同表单的控件编号重复 | Usa un prefijo para distinguir controles de distintos formularios. */-->
+<th:block th:fragment="periodo(prefijo, obligatorio)">
+    <div th:replace="~{fragments/comunes_共用片段 :: titular(${prefijo + 'Contribuyente'}, ${obligatorio},
+        ${obligatorio ? null : 'Todos los contribuyentes'})}"></div>
+    <div>
+        <label th:for="|${prefijo}Ejercicio|">Ejercicio</label>
+        <input type="number" th:id="|${prefijo}Ejercicio|" name="ejercicio" min="1000" max="9999"
+            th:value="${ejercicio}" th:required="${obligatorio}" th:placeholder="${obligatorio ? null : 'Todos'}">
+    </div>
+    <div>
+        <label th:for="|${prefijo}Trimestre|">Trimestre</label>
+        <select th:id="|${prefijo}Trimestre|" name="trimestre" th:required="${obligatorio}">
+            <option th:unless="${obligatorio}" value="">Todos los trimestres</option>
+            <option value="1" th:selected="${trimestre == 1}">1T · Ene a mar</option>
+            <option value="2" th:selected="${trimestre == 2}">2T · Abr a jun</option>
+            <option value="3" th:selected="${trimestre == 3}">3T · Jul a sep</option>
+            <option value="4" th:selected="${trimestre == 4}">4T · Oct a dic</option>
+        </select>
+    </div>
+</th:block>
+
+<!--/* 统一展示销项税、抵扣额和差额 | Presenta las cuotas y su diferencia con el mismo formato. */-->
+<dl th:fragment="resumen(devengado, deducible, resultado, titulo)" class="metrics" aria-label="Resumen de IVA">
+    <div><dt>IVA devengado</dt><dd th:text="|${devengado} €|"></dd></div>
+    <div><dt>IVA deducible</dt><dd th:text="|${deducible} €|"></dd></div>
+    <div class="metric-emphasis"><dt th:text="${titulo}"></dt><dd th:text="|${resultado} €|"></dd></div>
+</dl>
+</body>
+</html>

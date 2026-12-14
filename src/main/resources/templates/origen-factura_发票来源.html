@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<!--/* 核对发票与原件的对应关系 | Comprueba la relación de la factura con el original. */-->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/navbar_导航栏 :: head('Origen de la factura')}"><title>Origen de la factura</title></head>
+<body>
+<div th:replace="~{fragments/navbar_导航栏 :: barra('facturas')}"></div>
+<main id="principal">
+    <a class="breadcrumb-link" th:href="@{/facturas}">Volver a facturas</a>
+    <header class="page-heading">
+        <div>
+            <h1>Origen de la factura</h1>
+            <p th:text="|${factura.numero} · ${factura.contraparte}|"></p>
+        </div>
+        <a class="button primary" th:href="@{/facturas/original(id=${factura.id})}">Descargar original</a>
+    </header>
+    <!--/* 用指纹、表格行号或页码定位数据 | Identifica los datos por huella, fila o página. */-->
+    <section class="panel padded reading-panel" aria-label="Archivo y procedencia">
+        <dl class="source-list">
+            <div><dt>Archivo original</dt><dd th:text="${factura.documento.nombre}"></dd></div>
+            <div><dt>Huella SHA-256</dt><dd><code th:text="${factura.documento.sha256}"></code></dd></div>
+            <div><dt>Origen registrado al importar</dt><dd class="source-lines" th:text="${factura.origen}"></dd></div>
+        </dl>
+    </section>
+</main>
+</body>
+</html>

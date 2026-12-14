@@ -1,0 +1,10 @@
+[
+  {
+    "numero": "AULA-01", "tipo": "EXPEDIDA", "fecha": "2026-11-02",
+    "contraparte": "Cliente de ejemplo", "baseImponible": 100.00, "tipoIva": 21
+  },
+  {
+    "numero": "AULA-02", "tipo": "RECIBIDA", "fecha": "2026-11-03",
+    "contraparte": "Proveedor de ejemplo", "baseImponible": 50.00, "tipoIva": 10
+  }
+]

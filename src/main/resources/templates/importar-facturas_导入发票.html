@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<!--/* 先复核再导入发票 | Revisa las facturas antes de registrarlas. */-->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/navbar_导航栏 :: head('Importar facturas')}"><title>Importar facturas</title></head>
+<body>
+<div th:replace="~{fragments/navbar_导航栏 :: barra('importar')}"></div>
+<main id="principal" th:with="subir=${revision == null and filas == null}">
+    <header class="page-heading">
+        <div>
+            <h1>Importar facturas</h1>
+            <p th:if="${subir}">Sube un XLSX o un PDF. Revisa los datos antes de guardar.</p>
+        </div>
+        <a class="button" th:unless="${subir}" th:href="@{/facturas/importar}">Subir otro archivo</a>
+        <a class="button" th:if="${subir}" th:href="@{/facturas}">Ver facturas</a>
+    </header>
+    <div th:if="${error}" class="alert danger" role="alert" th:text="${error}"></div>
+    <p class="alert warning" th:if="${subir and #lists.isEmpty(contribuyentes)}">
+        <a th:href="@{/contribuyentes} + '#formulario-contribuyente'">Registra un contribuyente</a> para empezar.
+    </p>
+    <div class="two-panels" th:if="${subir and !#lists.isEmpty(contribuyentes)}">
+        <!--/* 按固定列顺序读取表格 | La plantilla utiliza un orden fijo de columnas. */-->
+        <section class="panel padded import-panel" aria-labelledby="carga-xlsx">
+            <h2 id="carga-xlsx">Lote XLSX</h2>
+            <p class="panel-intro">Rellena la plantilla para un solo contribuyente. Hasta 200 filas y 1 MB.</p>
+            <a th:href="@{/facturas/importar/plantilla}">Descargar plantilla XLSX</a>
+            <form th:action="@{/facturas/importar/previsualizar}"
+                method="post" enctype="multipart/form-data" class="fields">
+                <div th:replace="~{fragments/comunes_共用片段 :: titular('contribuyenteId', true, 'Selecciona un contribuyente')}"></div>
+                <div class="full">
+                    <label for="archivo">Archivo XLSX</label>
+                    <input id="archivo" name="archivo" type="file" accept=".xlsx" required>
+                </div>
+                <div class="full actions">
+                    <button type="submit">Previsualizar</button>
+                </div>
+            </form>
+        </section>
+
+        <!--/* 选择发票类型以及是否强制识别 | Permite elegir el tipo de factura y forzar el OCR. */-->
+        <section class="panel padded import-panel" aria-labelledby="carga-pdf">
+            <h2 id="carga-pdf">Factura en PDF</h2>
+            <p class="panel-intro">Una factura de hasta 5 páginas y 1 MB. OCR en español para páginas escaneadas.</p>
+            <form th:action="@{/facturas/importar/previsualizar-pdf}" method="post" enctype="multipart/form-data"
+                class="fields">
+                <div th:replace="~{fragments/comunes_共用片段 :: titular('contribuyentePdf', true, 'Selecciona un contribuyente')}"></div>
+                <div>
+                    <label for="tipoPdf">Tipo</label>
+                    <select id="tipoPdf" name="tipo" required>
+                        <option value="">Selecciona un tipo</option>
+                        <option value="EXPEDIDA" th:selected="${tipoPdf == 'EXPEDIDA'}">Expedida</option>
+                        <option value="RECIBIDA" th:selected="${tipoPdf == 'RECIBIDA'}">Recibida</option>
+                    </select>
+                </div>
+                <div class="full">
+                    <label for="archivoPdf">Archivo PDF</label>
+                    <input id="archivoPdf" name="archivo" type="file" accept=".pdf" required>
+                </div>
+                <div class="full">
+                    <input id="usarOcr" name="usarOcr" type="checkbox" value="true"
+                        th:checked="${usarOcr == true}">
+                    <label class="check" for="usarOcr">Usar OCR aunque el PDF tenga texto</label>
+                </div>
+                <div class="full actions">
+                    <button type="submit">Leer PDF</button>
+                </div>
+            </form>
+        </section>
+    </div>
+
+    <!--/* 用户可以对照字段来源修改识别结果 | Permite corregir las propuestas consultando la procedencia. */-->
+    <section th:if="${revision != null}" class="panel padded" aria-labelledby="revision-titulo">
+        <h2 id="revision-titulo">Revisión del PDF</h2>
+        <p class="panel-intro" th:text="|${nombreContribuyente} · Factura ${tipoPdf == 'RECIBIDA' ? 'recibida' : 'expedida'} · ${totalPaginasPdf} ${totalPaginasPdf == 1 ? 'página' : 'páginas'}|"></p>
+        <ul th:unless="${#lists.isEmpty(avisosPdf)}" class="alert warning">
+            <li th:each="aviso : ${avisosPdf}" th:text="${aviso}"></li>
+        </ul>
+        <ul th:unless="${#lists.isEmpty(erroresPdf)}" class="alert danger" role="alert">
+            <li th:each="incidencia : ${erroresPdf}" th:text="${incidencia}"></li>
+        </ul>
+        <form th:action="@{/facturas/importar/revisar-pdf}" method="post" class="fields">
+            <input type="hidden" name="revision" th:value="${revision}">
+            <div>
+                <label for="numeroPdf">Número</label>
+                <input id="numeroPdf" name="numero" maxlength="40" th:value="${datosPdf.numero}" required>
+                <small th:text="${fuentesPdf['numero']}"></small>
+            </div>
+            <div>
+                <label for="fechaPdf">Fecha</label>
+                <input id="fechaPdf" name="fecha" placeholder="DD/MM/AAAA" th:value="${datosPdf.fecha}" required>
+                <small th:text="${fuentesPdf['fecha']}"></small>
+            </div>
+            <div>
+                <label for="contrapartePdf">Contraparte</label>
+                <input id="contrapartePdf" name="contraparte" maxlength="120"
+                    th:value="${datosPdf.contraparte}" required>
+                <small th:text="${fuentesPdf['contraparte']}"></small>
+            </div>
+            <div>
+                <label for="basePdf">Base imponible (€)</label>
+                <input id="basePdf" name="baseImponible" inputmode="decimal"
+                    th:value="${datosPdf.baseImponible}" required>
+                <small th:text="${fuentesPdf['baseImponible']}"></small>
+            </div>
+            <div>
+                <label for="ivaPdf">IVA (%)</label>
+                <input id="ivaPdf" name="tipoIva" inputmode="decimal" th:value="${datosPdf.tipoIva}" required>
+                <small th:text="${fuentesPdf['tipoIva']}"></small>
+            </div>
+            <div>
+                <label for="descripcionPdf">Descripción (opcional)</label>
+                <input id="descripcionPdf" name="descripcion" maxlength="255" th:value="${datosPdf.descripcion}">
+                <small th:text="${fuentesPdf['descripcion']}"></small>
+            </div>
+            <div th:if="${tipoPdf == 'RECIBIDA'}">
+                <label for="nifProveedorPdf">NIF/ID fiscal del proveedor (opcional)</label>
+                <input id="nifProveedorPdf" name="nifProveedor" maxlength="30"
+                    th:value="${datosPdf.nifProveedor}">
+                <small th:text="${fuentesPdf['nifProveedor']}"></small>
+            </div>
+            <div class="full actions">
+                <button type="submit">Validar datos del PDF</button>
+            </div>
+        </form>
+    </section>
+
+    <!--/* 只有通过校验的预览才显示确认按钮 | Solo una vista válida ofrece el botón de confirmación. */-->
+    <section th:if="${filas != null}" class="panel" aria-labelledby="preview-titulo">
+        <header class="panel-heading">
+            <div>
+                <h2 id="preview-titulo" th:text="|Previsualización · ${nombreContribuyente}|">Previsualización</h2>
+                <p th:if="${token != null}">Revisa las facturas y confirma para guardarlas.</p>
+                <p th:unless="${token != null}">Corrige las incidencias en el archivo y vuelve a subirlo.</p>
+                <p th:if="${token != null and !#lists.isEmpty(filas.?[tipo == 'RECIBIDA'])}">
+                    Las facturas recibidas quedarán pendientes de confirmar su deducción.
+                </p>
+            </div>
+            <span class="status" th:classappend="${token != null} ? 'status-ok' : 'status-pending'"
+                th:text="${token != null} ? 'Lista para confirmar' : 'Con incidencias'"></span>
+        </header>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla de previsualización">
+            <table class="wide">
+                <thead>
+                    <tr>
+                        <th scope="col" th:unless="${origenPdf == true}">Fila XLSX</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col">Número</th>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Contraparte</th>
+                        <th scope="col">Base (€)</th>
+                        <th scope="col">IVA (%)</th>
+                        <th scope="col">Descripción</th>
+                        <th scope="col">Incidencias</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="fila : ${filas}">
+                        <th scope="row" th:unless="${origenPdf == true}" th:text="${fila.numeroFila}"></th>
+                        <td th:text="${fila.tipo}"></td>
+                        <td>
+                            <span th:text="${fila.numero}"></span>
+                            <small th:text="${fuentesPdf['numero']}"></small>
+                        </td>
+                        <td>
+                            <span th:text="${fila.fecha}"></span>
+                            <small th:text="${fuentesPdf['fecha']}"></small>
+                        </td>
+                        <td>
+                            <span th:text="${fila.contraparte}"></span>
+                            <small th:text="${fuentesPdf['contraparte']}"></small>
+                            <small th:if="${fila.nifProveedor != null}"
+                                th:text="|ID fiscal: ${fila.nifProveedor}|"></small>
+                            <small th:text="${fuentesPdf['nifProveedor']}"></small>
+                        </td>
+                        <td>
+                            <span th:text="${fila.baseImponible}"></span>
+                            <small th:text="${fuentesPdf['baseImponible']}"></small>
+                        </td>
+                        <td>
+                            <span th:text="${fila.tipoIva}"></span>
+                            <small th:text="${fuentesPdf['tipoIva']}"></small>
+                        </td>
+                        <td>
+                            <span th:text="${fila.descripcion}"></span>
+                            <small th:text="${fuentesPdf['descripcion']}"></small>
+                        </td>
+                        <td>
+                            <span th:if="${#lists.isEmpty(fila.errores)}">Sin incidencias</span>
+                            <ul th:unless="${#lists.isEmpty(fila.errores)}">
+                                <li th:each="incidencia : ${fila.errores}" th:text="${incidencia}"></li>
+                            </ul>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <form th:if="${token != null}" th:action="@{/facturas/importar/confirmar}" method="post" class="actions review-footer">
+            <input type="hidden" name="token" th:value="${token}">
+            <button type="submit"
+                th:text="|Confirmar importación (${#lists.size(filas)})|">Confirmar importación</button>
+            <a th:if="${origenPdf == true}" class="button" th:href="@{/facturas/importar/editar-pdf}">
+                Volver a editar
+            </a>
+        </form>
+    </section>
+</main>
+</body>
+</html>

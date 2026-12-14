@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<!--/* 维护纳税人资料 | Gestiona los datos de los titulares. */-->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/navbar_导航栏 :: head('Contribuyentes')}"><title>Contribuyentes</title></head>
+<body>
+<div th:replace="~{fragments/navbar_导航栏 :: barra('contribuyentes')}"></div>
+
+<main id="principal">
+    <header class="page-heading">
+        <div><h1>Contribuyentes</h1><p>Accede a las facturas y al IVA de cada contribuyente.</p></div>
+        <a href="#formulario-contribuyente" class="button primary"
+            th:text="${contribuyenteEditar == null ? 'Añadir contribuyente' : 'Ir a la edición'}"></a>
+    </header>
+    <th:block th:replace="~{fragments/comunes_共用片段 :: mensajes}"></th:block>
+
+    <!--/* 从名单进入发票或季度页面 | Accede desde la lista a las facturas o al trimestre. */-->
+    <section class="panel" aria-labelledby="titulares-titulo">
+        <header class="panel-heading">
+            <h2 id="titulares-titulo">Registrados</h2>
+            <span class="muted"
+                th:text="|${#lists.size(contribuyentes)} ${#lists.size(contribuyentes) == 1 ? 'contribuyente' : 'contribuyentes'}|"></span>
+        </header>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla de contribuyentes">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Nombre</th>
+                        <th scope="col">Actividad y régimen</th>
+                        <th scope="col">Correo electrónico</th>
+                        <th scope="col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="c : ${contribuyentes}">
+                        <th scope="row">
+                            <span th:text="${c.nombre}"></span>
+                            <small th:text="${c.nif}"></small>
+                        </th>
+                        <td>
+                            <span th:text="${c.actividad}"></span>
+                            <small th:text="${c.regimenFiscal}"></small>
+                        </td>
+                        <td th:text="${#strings.isEmpty(c.email) ? '—' : c.email}"></td>
+                        <td>
+                            <div class="actions">
+                                <a th:href="@{/facturas(contribuyenteId=${c.id})}" class="button accent">Facturas</a>
+                                <a th:href="@{/declaraciones(contribuyenteId=${c.id})}" class="button accent">IVA</a>
+                                <a th:href="@{/contribuyentes/editar(id=${c.id})} + '#formulario-contribuyente'" class="button">Editar</a>
+                                <form th:replace="~{fragments/comunes_共用片段 :: eliminar(@{/contribuyentes/eliminar}, ${c.id})}"></form>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(contribuyentes)}">
+                        <td colspan="4" class="empty-cell">No hay contribuyentes registrados.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!--/* 同一表单用于新建和修改 | El identificador distingue un alta de una edición. */-->
+    <section class="panel padded" id="formulario-contribuyente" aria-labelledby="edicion-contribuyente">
+        <h2 id="edicion-contribuyente" th:text="${contribuyenteEditar != null ? 'Editar contribuyente' : 'Añadir contribuyente'}"></h2>
+        <form th:action="@{/contribuyentes/guardar}" method="post" class="fields">
+            <input type="hidden" name="id" th:value="${contribuyenteEditar?.id}">
+            <div>
+                <label for="nif">NIF</label>
+                <input type="text" id="nif" name="nif"
+                    th:value="${contribuyenteEditar?.nif}" placeholder="Ej: B12345674" required>
+            </div>
+            <div>
+                <label for="nombre">Nombre / Razón social</label>
+                <input type="text" id="nombre" name="nombre" th:value="${contribuyenteEditar?.nombre}" required>
+            </div>
+            <div>
+                <label for="actividad">Actividad</label>
+                <input type="text" id="actividad" name="actividad"
+                    th:value="${contribuyenteEditar?.actividad}" required>
+            </div>
+            <div>
+                <label for="regimenFiscal">Régimen fiscal</label>
+                <input type="text" id="regimenFiscal" name="regimenFiscal"
+                    th:value="${contribuyenteEditar != null ? contribuyenteEditar.regimenFiscal : 'Régimen general'}" required>
+            </div>
+            <div>
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" th:value="${contribuyenteEditar?.email}">
+            </div>
+            <div class="full actions">
+                <button type="submit"
+                    th:text="${contribuyenteEditar != null ? 'Actualizar' : 'Guardar'}"></button>
+                <a th:if="${contribuyenteEditar != null}" th:href="@{/contribuyentes}" class="button">Cancelar</a>
+            </div>
+        </form>
+    </section>
+</main>
+</body>
+</html>
