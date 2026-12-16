@@ -41,7 +41,7 @@
                 <button type="submit" th:attr="formaction=@{/declaraciones/calcular}"
                     formmethod="post">Calcular borrador</button>
                 <button type="submit" class="button accent" th:attr="formaction=@{/declaraciones/exportar}">
-                    Descargar libros acumulados
+                    Libros internos acumulados
                 </button>
             </div>
         </form>
@@ -116,13 +116,13 @@
                         <td>
                             <div class="actions">
                                 <a th:if="${d.preparacion != null}" th:href="@{/declaraciones/preparacion(id=${d.id})}"
-                                    class="button accent desktop">Preparación</a>
+                                    class="button accent desktop" th:text="${d.ejercicio == 2026 ? 'Preparación · AEAT' : 'Preparación'}">Preparación</a>
                                 <form th:if="${d.estado == 'BORRADOR' and d.preparacion != null}"
                                       th:action="@{/declaraciones/revisar}" method="post">
                                     <button type="submit" class="button" name="id" th:value="${d.id}">Revisar</button>
                                 </form>
                                 <a th:href="@{/declaraciones/exportar(contribuyenteId=${d.contribuyente.id}, ejercicio=${d.ejercicio}, trimestre=${d.trimestre})}"
-                                    class="button">Libros XLSX</a>
+                                    class="button">Libros internos</a>
                                 <form th:replace="~{fragments/comunes_共用片段 :: eliminar(@{/declaraciones/eliminar}, ${d.id})}"></form>
                             </div>
                             <small th:if="${d.preparacion == null}">

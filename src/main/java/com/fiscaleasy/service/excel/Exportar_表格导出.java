@@ -35,6 +35,14 @@ public class Exportar_表格导出 {
         this.contribuyentes_纳税人服务 = contribuyentes_纳税人服务;
     }
 
+    // 内部账簿和 AEAT 使用同一期间 | Ambos libros parten del mismo acumulado anual.
+    public List<Factura_发票> acumuladas_累计发票(Long titular_纳税人, int ejercicio_年度, int trimestre_季度) {
+        contribuyentes_纳税人服务.exigir_查找纳税人(titular_纳税人);
+        var lista_列表 = facturas_发票服务.obtenerAcumuladasHastaTrimestre_查询年内累计(titular_纳税人, ejercicio_年度, trimestre_季度);
+        facturas_发票服务.comprobarDeduccionesConfirmadas_检查抵扣确认(lista_列表);
+        return lista_列表;
+    }
+
     /*
      * 导出增值税账簿 | Genera las hojas de expedidas y recibidas hasta el trimestre indicado.
      *     1. 校验从年初到所选季末的全部发票 | Revisa las facturas desde enero hasta el cierre elegido.
@@ -43,12 +51,7 @@ public class Exportar_表格导出 {
      */
     public byte[] exportarLibrosIva_导出增值税账簿(Long contribuyenteId_纳税人编号,
             int ejercicio_年度, int trimestre_季度) {
-        if (contribuyentes_纳税人服务.obtenerPorId_按编号查询(contribuyenteId_纳税人编号).isEmpty()) {
-            throw new IllegalArgumentException("Contribuyente no encontrado.");
-        }
-        List<Factura_发票> facturas_发票列表 = facturas_发票服务.obtenerAcumuladasHastaTrimestre_查询年内累计(
-                contribuyenteId_纳税人编号, ejercicio_年度, trimestre_季度);
-        facturas_发票服务.comprobarDeduccionesConfirmadas_检查抵扣确认(facturas_发票列表);
+        var facturas_发票列表 = acumuladas_累计发票(contribuyenteId_纳税人编号, ejercicio_年度, trimestre_季度);
 
         try (var libro_工作簿 = new Libro_工作簿()) {
             Sheet expedidas_销票表 = libro_工作簿.hoja_创建工作表("EXPEDIDAS", COLUMNAS_列名);

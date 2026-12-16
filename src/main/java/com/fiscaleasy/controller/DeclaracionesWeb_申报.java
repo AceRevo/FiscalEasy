@@ -11,11 +11,13 @@ import com.fiscaleasy.model.Contribuyente_纳税人;
 import com.fiscaleasy.service.Contribuyentes_纳税人服务;
 import com.fiscaleasy.service.Declaraciones_申报服务;
 import com.fiscaleasy.service.excel.Exportar_表格导出;
+import com.fiscaleasy.service.iva.Aeat_税务导出;
 import com.fiscaleasy.service.iva.DeduccionPendiente_抵扣待确认;
 import com.fiscaleasy.service.iva.Periodo_纳税期间;
 import com.fiscaleasy.service.iva.Preparacion_申报快照;
 import com.fiscaleasy.service.iva.ResumenIva_税率汇总;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -30,7 +32,9 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 @RequestMapping("/declaraciones")
@@ -59,8 +63,47 @@ public class DeclaracionesWeb_申报 {
     // 显示申报快照 | Muestra el detalle histórico del borrador elegido.
     @GetMapping("/preparacion")
     public String preparacion_显示申报快照(@RequestParam("id") Long id_编号, Model model_页面模型) {
-        model_页面模型.addAttribute("preparacion", buscarPreparacion_查询申报快照(id_编号));
+        var copia_快照 = buscarPreparacion_查询申报快照(id_编号);
+        model_页面模型.addAttribute("preparacion", copia_快照);
+        var d_草稿 = copia_快照.borrador();
+        if (Aeat_税务导出.admite_支持申报(copia_快照)) {
+            try {
+                model_页面模型.addAttribute("acumuladas", excel_表格导出.acumuladas_累计发票(
+                        d_草稿.getContribuyente().getId(), 2026, d_草稿.getTrimestre()));
+            } catch (DeduccionPendiente_抵扣待确认 ex_异常) {
+                model_页面模型.addAttribute("avisoLibros", ex_异常.getMessage());
+            }
+        }
         return "preparacion-iva_申报明细";
+    }
+
+    // 导出时重新核对快照。税号不放进 URL | Revalida el borrador y recibe los NIF por POST.
+    @PostMapping("/aeat")
+    public ResponseEntity<?> aeat_下载税务文件(@RequestParam("id") Long id_编号,
+            @RequestParam("formato") String formato_格式, @RequestParam Map<String, String> campos_表单) {
+        var copia_快照 = buscarPreparacion_查询申报快照(id_编号);
+        var d_草稿 = copia_快照.borrador();
+        try {
+            if (!Aeat_税务导出.admite_支持申报(copia_快照)) {
+                throw new IllegalStateException("Se requiere un borrador vigente de 2026 en régimen general.");
+            }
+            if (!"si".equals(campos_表单.get("conforme"))) throw new IllegalArgumentException("Confirma las condiciones.");
+            String prefijo_前缀 = "2026" + Contribuyentes_纳税人服务.validarNif_校验税号(copia_快照.datos().nif());
+            if ("303".equals(formato_格式)) {
+                String nombre_文件名 = prefijo_前缀 + "_" + d_草稿.getTrimestre() + "T.303";
+                return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_OCTET_STREAM)
+                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nombre_文件名 + "\"")
+                        .body(Aeat_税务导出.modelo303_生成申报文件(copia_快照, campos_表单.get("nifED")));
+            }
+            if (!"xlsx".equals(formato_格式)) throw new IllegalArgumentException("Formato desconocido.");
+            var lista_发票 = excel_表格导出.acumuladas_累计发票(d_草稿.getContribuyente().getId(), 2026, d_草稿.getTrimestre());
+            String nombre_文件名 = prefijo_前缀 + "C" + copia_快照.datos().titular().replaceAll("[^\\p{L}0-9 ._-]", "_") + ".xlsx";
+            return descargaExcel_下载表格(nombre_文件名).cacheControl(CacheControl.noStore())
+                    .body(Aeat_税务导出.libros_生成账簿(lista_发票, campos_表单));
+        } catch (IllegalArgumentException | IllegalStateException ex_异常) {
+            return ResponseEntity.status(ex_异常 instanceof IllegalStateException ? 409 : 400)
+                    .contentType(new MediaType("text", "plain", StandardCharsets.UTF_8)).body(ex_异常.getMessage());
+        }
     }
 
     // 导出准备包 | Descarga el libro generado a partir de la copia guardada.
@@ -69,10 +112,7 @@ public class DeclaracionesWeb_申报 {
         Preparacion_申报快照.Guardada_历史快照 guardada_已保存数据 = buscarPreparacion_查询申报快照(id_编号);
         String nombre_名称 = "preparacion_iva_" + guardada_已保存数据.borrador().getEjercicio() + "_T"
                 + guardada_已保存数据.borrador().getTrimestre() + "_" + id_编号 + ".xlsx";
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .contentType(MediaType.parseMediaType(
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nombre_名称 + "\"")
+        return descargaExcel_下载表格(nombre_名称).cacheControl(CacheControl.noStore())
                 .body(excel_表格导出.generar_生成准备包(guardada_已保存数据));
     }
 
@@ -214,10 +254,15 @@ public class DeclaracionesWeb_申报 {
         }
         String nombreArchivo_文件名 = "libros_iva_" + ejercicio_年度 + "_T" + trimestre_季度 + ".xlsx";
 
+        return descargaExcel_下载表格(nombreArchivo_文件名).body(archivo_文件);
+    }
+
+    // 两种 Excel 下载共用文件头 | Ambos libros comparten las cabeceras de descarga.
+    private ResponseEntity.BodyBuilder descargaExcel_下载表格(String nombreArchivo_文件名) {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nombreArchivo_文件名 + "\"")
-                .body(archivo_文件);
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(nombreArchivo_文件名, StandardCharsets.UTF_8).build().toString());
     }
 }

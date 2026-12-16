@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -61,6 +62,78 @@ class TestFiscalEasy_系统集成测试 {
     // 账簿服务 | Genera los libros acumulados.
     @Autowired
     private Exportar_表格导出 excel_表格导出;
+
+    // 核对官方字段位置及累计范围 | Comprueba posiciones del 303, columnas del libro y vigencia.
+    @Test
+    void aeat_核对季度与年内累计() throws Exception {
+        var c = nuevoTitular_创建测试纳税人();
+        var enero = guardarExpedida_保存测试销票(c, "0001", LocalDate.of(2026, 1, 2));
+        var venta = guardarExpedida_保存测试销票(c, "0002", LocalDate.of(2026, 4, 2));
+        var compra = facturas_发票服务.guardar_保存发票(new Factura_发票(c, "RECIBIDA", "R1",
+                LocalDate.of(2026, 4, 3), "Proveedor", new BigDecimal("25"), BigDecimal.valueOf(21),
+                BigDecimal.valueOf(50), null));
+        String id = declaraciones_申报服务.calcularYGuardar_计算并保存(c.getId(), 2026, 2).getId().toString();
+        var modelo = post("/declaraciones/aeat").param("id", id).param("formato", "303").param("nifED", "12345678Z");
+        mockMvc_模拟客户端.perform(modelo).andExpect(status().isBadRequest());
+        byte[] bytes = mockMvc_模拟客户端.perform(modelo.param("conforme", "si")).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse().getContentAsByteArray();
+        String fichero = new String(bytes, StandardCharsets.ISO_8859_1);
+        assertThat(fichero).hasSize(3767).startsWith("<T303020262T0000><AUX>").endsWith("</T303020262T0000>");
+        String p1 = fichero.substring(328, 1909);
+        assertThat(p1).startsWith("<T30301000> I23456789D").endsWith("</T30301000>");
+        assertThat(p1.substring(325, 364)).isEqualTo("000000000000100000210000000000000002100");
+        assertThat(p1.substring(712, 746)).isEqualTo("0000000000000250000000000000000263");
+        assertThat(fichero.substring(1909 + 407, 1909 + 424)).isEqualTo("00000000000001837");
+
+        var libros = post("/declaraciones/aeat").param("id", id).param("formato", "xlsx").param("conforme", "si")
+                .param("iae", "A036533").param("nif_" + enero.getId(), "12345678Z")
+                .param("nif_" + venta.getId(), "12345678Z").param("nif_" + compra.getId(), "B12345674");
+        mockMvc_模拟客户端.perform(libros).andExpect(status().isBadRequest());
+        byte[] xlsx = mockMvc_模拟客户端.perform(libros.param("fecha_" + compra.getId(), "2026-04-04"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var libro = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
+            var ventas = libro.getSheet("EXPEDIDAS");
+            var compras = libro.getSheet("RECIBIDAS");
+            assertThat(ventas.getRow(2).getLastCellNum()).isEqualTo((short) 36);
+            assertThat(compras.getRow(2).getLastCellNum()).isEqualTo((short) 42);
+            assertThat(ventas.getRow(3).getCell(11).getStringCellValue()).isEqualTo("0001");
+            assertThat(ventas.getRow(4).getCell(1).getStringCellValue()).isEqualTo("2T");
+            assertThat(compras.getRow(3).getCell(12).getLocalDateTimeCellValue().toLocalDate()).isEqualTo("2026-04-04");
+            assertThat(compras.getRow(3).getCell(29).getNumericCellValue()).isEqualTo(2.63);
+        }
+        // 早期未确认收票只拦截累计账簿 | Una compra pendiente anterior solo bloquea el acumulado.
+        facturas_发票服务.guardar_保存发票(new Factura_发票(c, "RECIBIDA", "P1", LocalDate.of(2026, 1, 3),
+                "Proveedor", BigDecimal.TEN, BigDecimal.TEN, null));
+        mockMvc_模拟客户端.perform(libros).andExpect(status().isConflict());
+        mockMvc_模拟客户端.perform(modelo).andExpect(status().isOk());
+        guardarExpedida_保存测试销票(c, "0003", LocalDate.of(2026, 4, 5));
+        mockMvc_模拟客户端.perform(modelo).andExpect(status().isConflict());
+        mockMvc_模拟客户端.perform(libros).andExpect(status().isConflict());
+        guardarExpedida_保存测试销票(c, "2025-01", LocalDate.of(2025, 1, 1));
+        var anterior = declaraciones_申报服务.calcularYGuardar_计算并保存(c.getId(), 2025, 1);
+        mockMvc_模拟客户端.perform(post("/declaraciones/aeat").param("id", anterior.getId().toString())
+                .param("formato", "303").param("nifED", "12345678Z").param("conforme", "si"))
+                .andExpect(status().isConflict()).andExpect(header().doesNotExist("Content-Disposition"));
+    }
+
+    // 年末负数留抵、零抵扣与零结果 | Distingue saldo a compensar, deducción cero y resultado cero.
+    @Test
+    void aeat_留抵与零结果() throws Exception {
+        var c = nuevoTitular_创建测试纳税人();
+        for (int porcentaje : List.of(0, 100)) {
+            facturas_发票服务.guardar_保存发票(new Factura_发票(c, "RECIBIDA", "R" + porcentaje,
+                    LocalDate.of(2026, 10, 2), "Proveedor", BigDecimal.valueOf(100), BigDecimal.valueOf(21),
+                    BigDecimal.valueOf(porcentaje), null));
+            var d = declaraciones_申报服务.calcularYGuardar_计算并保存(c.getId(), 2026, 4);
+            String texto = mockMvc_模拟客户端.perform(post("/declaraciones/aeat").param("id", d.getId().toString())
+                    .param("formato", "303").param("conforme", "si").param("nifED", "12345678Z"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.ISO_8859_1);
+            assertThat(texto.charAt(328 + 12)).isEqualTo(porcentaje == 0 ? 'N' : 'C');
+            assertThat(texto.substring(328 + 127, 328 + 130)).isEqualTo("200");
+            assertThat(texto.substring(328 + 712, 328 + 729)).isEqualTo(porcentaje == 0 ? "0".repeat(17) : "00000000000010000");
+            assertThat(texto.substring(1909 + 407, 1909 + 424)).isEqualTo(porcentaje == 0 ? "0".repeat(17) : "N0000000000002100");
+        }
+    }
 
     // 拒绝无效发票 | Comprueba que ni el tipo erróneo ni la contraparte vacía llegan al libro.
     @Test

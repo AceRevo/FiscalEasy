@@ -1,8 +1,10 @@
 # FiscalEasy
 
+[简体中文说明](README.zh-CN.md)
+
 Aplicación web sencilla en **Spring Boot + Spring Data JPA + Thymeleaf + MariaDB (XAMPP)** para la gestión de contribuyentes, facturas, cálculo trimestral del IVA y exportación de libros registro a Excel (`.xlsx`).
 
-La versión actual registra facturas de forma manual o mediante importación revisada de XLSX y PDF, y calcula un borrador interno de IVA. El Excel contiene los libros internos de FiscalEasy. La validación de formatos de la AEAT y la conexión con su sede quedan pendientes.
+La aplicación registra facturas manualmente o mediante importación revisada de XLSX y PDF. Los borradores vigentes del régimen general de 2026 permiten descargar libros de IVA y un fichero del modelo 303 para validar en la AEAT. FiscalEasy no presenta declaraciones.
 
 ## Colaborar en la interfaz · 界面协作
 
@@ -123,7 +125,14 @@ Al arrancar desde la raíz del proyecto, FiscalEasy busca el ejecutable en `.loc
 
 En **Declaraciones**, revisa las facturas recibidas que tengan deducciones pendientes y calcula el trimestre. La acción **Preparación** de cada borrador nuevo muestra las entradas guardadas, el cálculo de cada factura, el original, los avisos y la versión de reglas internas. Si los datos cambian, incluso con el mismo total, la vista identifica la copia histórica y pide recalcular para revisar.
 
-**Descargar preparación XLSX** genera las hojas **Resumen**, **Facturas**, **Incidencias** y **Reglas** a partir de esa copia guardada. El paquete se identifica como **Borrador interno**. **Libros Excel** sigue generando los libros acumulados.
+**Descargar preparación XLSX** genera las hojas **Resumen**, **Facturas**, **Incidencias** y **Reglas** a partir de esa copia guardada. **Libros internos** conserva la exportación sencilla acumulada.
+
+### Preparación · AEAT (2026)
+
+Abre el borrador vigente en el historial. Solo se admiten operaciones interiores corrientes en régimen general trimestral al 4 %, 10 % o 21 %, con deducción en el trimestre de expedición. Los datos adicionales se utilizan solo en la descarga.
+
+- **Libros AEAT XLSX**. Confirma la actividad única (A03, A04 o A05 y epígrafe IAE), los NIF españoles y las fechas reales de recepción. Para facturas F1, operación en la fecha de expedición, sin recargo ni inversión del sujeto pasivo. El fichero conserva las tres filas de cabeceras de la [plantilla de la AEAT](https://sede.agenciatributaria.gob.es/Sede/iva/libros-registro.html) y acumula desde enero. Compruébalo con el [validador de libros](https://www2.agenciatributaria.gob.es/wlpl/PACM-SERV/validarLLRs.html).
+- **Modelo 303**. Indica el NIF del desarrollador del programa y verifica las condiciones antes de descargar el [formato 2026 v1.01](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_300_399/archivos_26/DR303e26v101.xlsx). Solo declaración ordinaria, 100 % Estado, obligación de presentar el 390, sin SII, bienes de inversión, saldos previos ni ajustes. Resultado a ingresar sin domiciliación, a compensar o cero. Comprueba los datos censales y los avisos en el [simulador 303](https://www2.agenciatributaria.gob.es/wlpl/A303-FWME/E2026/OPEN/index.zul) mediante **Importar → Validar**.
 
 ## 6. Pruebas automatizadas
 

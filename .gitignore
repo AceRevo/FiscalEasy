@@ -35,4 +35,6 @@ application-*.local.*
 *.sql.gz
 *.pdf
 *.xlsx
+*.303
+!/src/main/resources/datos/LibrosIVA-2026.xlsx
 *.zip

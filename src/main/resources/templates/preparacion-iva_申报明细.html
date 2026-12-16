@@ -23,6 +23,54 @@
     <dl th:replace="~{fragments/comunes_共用片段 :: resumen(${borrador.ivaDevengado}, ${borrador.ivaDeducible},
         ${borrador.resultado}, 'Resultado del borrador')}"></dl>
 
+    <!--/* 只为本次下载补充资料 | Los datos adicionales se usan solo en la descarga. */-->
+    <section class="panel padded fields" th:if="${acumuladas != null or avisoLibros != null}">
+        <h2 class="full">AEAT · 2026</h2>
+        <p class="full">Solo régimen general trimestral, operaciones interiores corrientes y deducciones en el mismo trimestre.
+            Valida los ficheros en la <a href="https://sede.agenciatributaria.gob.es/Sede/iva/presentar-declaracion-iva-modelo-303/gestiones.html"
+            target="_blank" rel="noopener">sede de la AEAT</a>. La descarga no presenta la declaración.</p>
+        <details class="full">
+            <summary class="button">Modelo 303 · <span th:text="|${borrador.trimestre}T|"></span></summary>
+            <form class="fields padded" method="post" th:action="@{/declaraciones/aeat}">
+                <input type="hidden" name="id" th:value="${borrador.id}">
+                <label>NIF del desarrollador del programa
+                    <input name="nifED" required minlength="9" maxlength="9" autocomplete="off"></label>
+                <label class="full check"><input type="checkbox" required name="conforme" value="si">
+                    Confirmo declaración ordinaria, 100 % Estado, con obligación de presentar el 390,
+                    sin SII, regímenes especiales, prorrata, concurso, bienes de inversión, saldos previos ni otros ajustes.
+                    Resultado <strong th:text="${borrador.resultado.signum() > 0 ? 'a ingresar sin domiciliación' :
+                        (borrador.resultado.signum() &lt; 0 ? 'a compensar' : 'cero')}"></strong>.</label>
+                <div class="full"><button type="submit" name="formato" value="303">Descargar Modelo 303</button></div>
+            </form>
+        </details>
+        <p th:if="${avisoLibros}" class="alert warning" th:text="${avisoLibros}"></p>
+        <details class="full" th:if="${acumuladas != null}">
+            <summary class="button">Libros AEAT XLSX · desde enero</summary>
+            <form class="padded" method="post" th:action="@{/declaraciones/aeat}">
+                <input type="hidden" name="id" th:value="${borrador.id}">
+                <label>Actividad y epígrafe IAE (A03, A04 o A05)
+                    <input name="iae" required placeholder="Ej. A036533" pattern="A0[345][0-9]{3,4}"></label>
+                <div class="table-scroll">
+                    <table>
+                        <thead><tr><th>Factura</th><th>Cliente o proveedor</th><th>NIF español</th><th>Recepción</th></tr></thead>
+                        <tbody><tr th:each="f : ${acumuladas}">
+                            <th scope="row" th:text="|${f.numero} · ${f.fecha}|"></th>
+                            <td th:text="${f.contraparte}"></td>
+                            <td><input required minlength="9" maxlength="9" th:name="|nif_${f.id}|" th:value="${f.nifProveedor}"
+                                th:readonly="${f.nifProveedor != null}" th:attr="aria-label=|NIF de ${f.numero}|"></td>
+                            <td><input th:if="${f.tipo == 'RECIBIDA'}" type="date" required th:name="|fecha_${f.id}|"
+                                th:min="${f.fecha}" th:value="${f.fecha}" th:attr="aria-label=|Recepción de ${f.numero}|"></td>
+                        </tr></tbody>
+                    </table>
+                </div>
+                <p><label class="check"><input type="checkbox" required name="conforme" value="si">
+                    Confirmo una actividad, facturas completas F1, operaciones en la fecha de expedición,
+                    sin inversión del sujeto pasivo ni recargo. He revisado las fechas de recepción.</label></p>
+                <button type="submit" name="formato" value="xlsx">Descargar libros AEAT</button>
+            </form>
+        </details>
+    </section>
+
     <!--/* 按原始发票逐行展示金额及来源 | Muestra los importes y el origen de cada factura. */-->
     <section class="panel" aria-labelledby="calculo-facturas">
         <header class="panel-heading">
