@@ -30,25 +30,30 @@
         const updateFacturaForm = () => {
             const esRecibida = tipoInput.value === "RECIBIDA";
             if (deductionBox) deductionBox.classList.toggle("is-disabled", !esRecibida);
-            if (pctInput) pctInput.disabled = !esRecibida;
+            const confirmada = esRecibida && confInput?.checked;
+            if (pctInput) {
+                pctInput.disabled = !esRecibida;
+                pctInput.required = confirmada;
+            }
             if (confInput) confInput.disabled = !esRecibida;
             if (nifInput) nifInput.disabled = !esRecibida;
 
             const base = parseFloat(baseInput.value);
             const iva = parseFloat(ivaInput.value);
-            if (!Number.isFinite(base) || base <= 0 || !Number.isFinite(iva)) {
+            if (!baseInput.validity.valid || !Number.isFinite(base) || base <= 0 || !Number.isFinite(iva)) {
                 preview.hidden = true;
                 return;
             }
-            const cuota = Math.round(base * iva) / 100;
-            const total = base + cuota;
-            const pct = pctInput ? Math.min(100, Math.max(0, parseFloat(pctInput.value) || 0)) : 0;
-            const confirmada = confInput ? confInput.checked : false;
-            const deducible = esRecibida && confirmada ? Math.round(cuota * pct) / 100 : 0;
-
-            outCuota.textContent = fmt(cuota);
-            outDeducible.textContent = esRecibida ? (confirmada ? fmt(deducible) : "Pendiente") : "\u2014";
-            outTotal.textContent = fmt(total);
+            // 先按分舍入税额，再算抵扣 | Redondear primero la cuota en céntimos, igual que en Java.
+            const centimos = Math.round(base * 100);
+            const cuota = Math.round(centimos * iva / 100);
+            outCuota.textContent = fmt(cuota / 100);
+            outTotal.textContent = fmt((centimos + cuota) / 100);
+            outDeducible.textContent = esRecibida ? "Pendiente" : "\u2014";
+            if (confirmada && pctInput?.validity.valid) {
+                const porcentaje = Math.round(pctInput.valueAsNumber * 100);
+                outDeducible.textContent = fmt(Math.round(cuota * porcentaje / 10000) / 100);
+            }
             preview.hidden = false;
         };
 
@@ -80,15 +85,10 @@
             return Math.max(max, dev, ded);
         }, 0);
 
+        const altura = valor => maxVal ? Math.abs(Number(valor)) * 100 / maxVal + "%" : "0%";
         groups.forEach((el) => {
-            const dev = Math.abs(parseFloat(el.dataset.dev) || 0);
-            const ded = Math.abs(parseFloat(el.dataset.ded) || 0);
-            const devPct = maxVal > 0 ? Math.max(8, Math.round((dev / maxVal) * 100)) : 8;
-            const dedPct = maxVal > 0 ? Math.max(8, Math.round((ded / maxVal) * 100)) : 8;
-            const barDev = el.querySelector(".js-bar-dev");
-            const barDed = el.querySelector(".js-bar-ded");
-            if (barDev) barDev.style.height = devPct + "%";
-            if (barDed) barDed.style.height = dedPct + "%";
+            el.querySelector(".js-bar-dev").style.height = altura(el.dataset.dev);
+            el.querySelector(".js-bar-ded").style.height = altura(el.dataset.ded);
         });
     }
 })();

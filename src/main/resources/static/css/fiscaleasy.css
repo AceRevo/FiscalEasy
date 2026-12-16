@@ -384,6 +384,7 @@ input[type=checkbox] { accent-color: var(--violet); height: 1.05rem; vertical-al
 .deduction-box input[type=checkbox]:checked::after { transform: translateX(22px); }
 .deduction-box .help { flex-basis: 100%; margin: .15rem 0 0 60px; }
 
+.live-preview[hidden] { display: none; }
 .live-preview {
     background: linear-gradient(135deg, #5c25f0 0%, #4312cf 100%);
     border-radius: 18px;
@@ -600,7 +601,7 @@ td .button, td button { font-size: .8rem; min-height: 36px; padding: .32rem .88r
 .capsule-fill {
     background: linear-gradient(180deg, var(--violet-mid) 0%, var(--violet) 100%);
     border-radius: var(--pill);
-    min-height: 6px;
+    height: 0;
     transition: height .35s ease;
     width: 100%;
 }

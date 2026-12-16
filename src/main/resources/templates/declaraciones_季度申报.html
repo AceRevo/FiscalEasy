@@ -66,8 +66,8 @@
                 <div class="capsule-group" th:each="linea : ${desglose}"
                      th:attr="data-dev=${linea.ivaDevengado},data-ded=${linea.ivaDeducible}">
                     <div class="capsule-bars">
-                        <div class="capsule-track"><div class="capsule-fill js-bar-dev" style="height: 8%;"></div></div>
-                        <div class="capsule-track"><div class="capsule-fill is-deducible js-bar-ded" style="height: 8%;"></div></div>
+                        <div class="capsule-track"><div class="capsule-fill js-bar-dev"></div></div>
+                        <div class="capsule-track"><div class="capsule-fill is-deducible js-bar-ded"></div></div>
                     </div>
                     <span class="capsule-label" th:text="|IVA ${linea.tipoIva}%|"></span>
                     <span class="capsule-values" th:text="|${linea.ivaDevengado} € / ${linea.ivaDeducible} €|"></span>
