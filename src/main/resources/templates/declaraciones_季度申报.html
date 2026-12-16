@@ -55,7 +55,24 @@
         </p>
         <!--/* 合计来自同一组税率明细 | Los totales proceden del mismo desglose por tipo. */-->
         <section class="panel" aria-labelledby="desglose-titulo">
-            <div class="panel-heading"><h2 id="desglose-titulo">Desglose por tipo de IVA</h2></div>
+            <div class="panel-heading">
+                <h2 id="desglose-titulo">Desglose por tipo de IVA</h2>
+                <div class="chart-legend" aria-hidden="true">
+                    <span><span class="legend-dot is-dev"></span>Devengado</span>
+                    <span><span class="legend-dot is-ded"></span>Deducible</span>
+                </div>
+            </div>
+            <div class="capsule-chart" id="iva-capsule-chart" aria-hidden="true">
+                <div class="capsule-group" th:each="linea : ${desglose}"
+                     th:attr="data-dev=${linea.ivaDevengado},data-ded=${linea.ivaDeducible}">
+                    <div class="capsule-bars">
+                        <div class="capsule-track"><div class="capsule-fill js-bar-dev" style="height: 8%;"></div></div>
+                        <div class="capsule-track"><div class="capsule-fill is-deducible js-bar-ded" style="height: 8%;"></div></div>
+                    </div>
+                    <span class="capsule-label" th:text="|IVA ${linea.tipoIva}%|"></span>
+                    <span class="capsule-values" th:text="|${linea.ivaDevengado} € / ${linea.ivaDeducible} €|"></span>
+                </div>
+            </div>
             <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla de desglose por tipo de IVA">
                 <table>
                     <thead>

@@ -163,6 +163,13 @@
                 </label>
                 <div class="help" id="ayudaDeduccion">Si no se deduce nada, confirma un 0 %.</div>
             </div>
+            <div class="full">
+                <div class="live-preview" id="live-factura-preview" aria-live="polite" hidden>
+                    <div class="live-preview-item"><span>Cuota IVA</span><strong id="prev-cuota">0,00 €</strong></div>
+                    <div class="live-preview-item"><span>Cuota deducible</span><strong id="prev-deducible">0,00 €</strong></div>
+                    <div class="live-preview-item live-preview-total"><span>Total estimado</span><strong id="prev-total">0,00 €</strong></div>
+                </div>
+            </div>
             <div class="full actions">
                 <button type="submit"
                     th:text="${facturaEditar != null ? 'Actualizar Factura' : 'Guardar Factura'}"></button>

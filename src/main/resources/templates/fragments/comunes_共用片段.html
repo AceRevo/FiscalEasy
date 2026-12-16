@@ -47,9 +47,27 @@
 
 <!--/* 统一展示销项税、抵扣额和差额 | Presenta las cuotas y su diferencia con el mismo formato. */-->
 <dl th:fragment="resumen(devengado, deducible, resultado, titulo)" class="metrics" aria-label="Resumen de IVA">
-    <div><dt>IVA devengado</dt><dd th:text="|${devengado} €|"></dd></div>
-    <div><dt>IVA deducible</dt><dd th:text="|${deducible} €|"></dd></div>
-    <div class="metric-emphasis"><dt th:text="${titulo}"></dt><dd th:text="|${resultado} €|"></dd></div>
+    <div>
+        <div class="metric-head">
+            <span class="metric-badge-icon" aria-hidden="true">&#8593;</span>
+            <dt>IVA devengado</dt>
+        </div>
+        <dd th:text="|${devengado} €|"></dd>
+    </div>
+    <div>
+        <div class="metric-head">
+            <span class="metric-badge-icon is-soft" aria-hidden="true">&#8595;</span>
+            <dt>IVA deducible</dt>
+        </div>
+        <dd th:text="|${deducible} €|"></dd>
+    </div>
+    <div class="metric-emphasis">
+        <div class="metric-head">
+            <span class="metric-badge-icon" aria-hidden="true">=</span>
+            <dt th:text="${titulo}"></dt>
+        </div>
+        <dd th:text="|${resultado} €|"></dd>
+    </div>
 </dl>
 </body>
 </html>
