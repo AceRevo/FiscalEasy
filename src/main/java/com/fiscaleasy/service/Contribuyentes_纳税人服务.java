@@ -22,8 +22,7 @@ public class Contribuyentes_纳税人服务 {
 
     private final ContribuyenteRepo_纳税人 titularesRepo_纳税人仓库;
 
-    public Contribuyentes_纳税人服务(
-            ContribuyenteRepo_纳税人 titularesRepo_纳税人仓库) {
+    public Contribuyentes_纳税人服务(ContribuyenteRepo_纳税人 titularesRepo_纳税人仓库) {
         this.titularesRepo_纳税人仓库 = titularesRepo_纳税人仓库;
     }
 
@@ -40,6 +39,12 @@ public class Contribuyentes_纳税人服务 {
     // 表单、导入和报表统一校验纳税人 | Los formularios, las importaciones y los informes exigen un titular válido.
     public Contribuyente_纳税人 exigir_查找纳税人(Long id_编号) {
         return obtenerPorId_按编号查询(id_编号)
+                .orElseThrow(() -> new IllegalArgumentException("Contribuyente no encontrado."));
+    }
+
+    // 同一事务中先锁定纳税人，再保存或复核 | Bloquea al titular dentro de la transacción de escritura.
+    Contribuyente_纳税人 bloquear_锁定纳税人(Long id_编号) {
+        return titularesRepo_纳税人仓库.bloquearParaGuardarFacturas_锁定纳税人(id_编号)
                 .orElseThrow(() -> new IllegalArgumentException("Contribuyente no encontrado."));
     }
 

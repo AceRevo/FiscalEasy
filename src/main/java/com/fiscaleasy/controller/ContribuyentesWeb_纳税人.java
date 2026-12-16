@@ -18,7 +18,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller
 public class ContribuyentesWeb_纳税人 {
 
-    private static final String VISTA_CONTRIBUYENTES_名单视图 = "contribuyentes_纳税人";
     private static final String REDIRECT_CONTRIBUYENTES_名单跳转 = "redirect:/contribuyentes";
     private static final String ATTR_MENSAJE_提示属性 = "mensaje";
 
@@ -38,7 +37,7 @@ public class ContribuyentesWeb_纳税人 {
     @GetMapping("/contribuyentes")
     public String listarContribuyentes_列出纳税人(Model model_页面模型) {
         model_页面模型.addAttribute("contribuyentes", contribuyentes_纳税人服务.obtenerTodos_查询全部());
-        return VISTA_CONTRIBUYENTES_名单视图;
+        return "contribuyentes_纳税人";
     }
 
     // 回填纳税人 | Muestra el titular seleccionado en el formulario de edición.
@@ -65,8 +64,7 @@ public class ContribuyentesWeb_纳税人 {
             RedirectAttributes flash_跳转消息) {
         try {
             Contribuyente_纳税人 contribuyente_纳税人 = id_编号 != null
-                    ? contribuyentes_纳税人服务.obtenerPorId_按编号查询(id_编号)
-                            .orElseThrow(() -> new IllegalArgumentException("Contribuyente no encontrado."))
+                    ? contribuyentes_纳税人服务.exigir_查找纳税人(id_编号)
                     : new Contribuyente_纳税人();
             contribuyente_纳税人.setNif(nif_税号);
             contribuyente_纳税人.setNombre(nombre_名称);

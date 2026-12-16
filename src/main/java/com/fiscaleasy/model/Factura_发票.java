@@ -102,23 +102,22 @@ public class Factura_发票 {
     private String origen;
 
     // 给 JPA 留出无参构造方法 | JPA usa este constructor sin argumentos para recuperar las entidades.
-    public Factura_发票() {
-    }
+    public Factura_发票() {}
 
     // 未提供抵扣比例时传入空值 | Delega la creación sin proponer un porcentaje deducible.
     public Factura_发票(Contribuyente_纳税人 contribuyente_纳税人, String tipo_类型,
-                        String numero_票号, LocalDate fecha_日期,
-                        String contraparte_交易方, BigDecimal baseImponible_计税基础,
-                        BigDecimal tipoIva_增值税率, String descripcion_说明) {
+            String numero_票号, LocalDate fecha_日期,
+            String contraparte_交易方, BigDecimal baseImponible_计税基础,
+            BigDecimal tipoIva_增值税率, String descripcion_说明) {
         this(contribuyente_纳税人, tipo_类型, numero_票号, fecha_日期, contraparte_交易方,
                 baseImponible_计税基础, tipoIva_增值税率, null, descripcion_说明);
     }
 
     // 用发票原始金额创建待计算对象 | Crea una factura con los datos previos al cálculo.
     public Factura_发票(Contribuyente_纳税人 contribuyente_纳税人, String tipo_类型,
-                        String numero_票号, LocalDate fecha_日期,
-                        String contraparte_交易方, BigDecimal baseImponible_计税基础, BigDecimal tipoIva_增值税率,
-                        BigDecimal porcentajeDeducible_抵扣比例, String descripcion_说明) {
+            String numero_票号, LocalDate fecha_日期,
+            String contraparte_交易方, BigDecimal baseImponible_计税基础, BigDecimal tipoIva_增值税率,
+            BigDecimal porcentajeDeducible_抵扣比例, String descripcion_说明) {
         this.contribuyente = contribuyente_纳税人;
         this.tipo = tipo_类型;
         this.numero = numero_票号;
@@ -132,105 +131,39 @@ public class Factura_发票 {
         this.descripcion = descripcion_说明;
     }
 
-    // 保留属性访问方法的标准名称，便于框架按属性名取值 | Los métodos de acceso conservan los nombres de propiedad que usa el framework.
-    public Long getId() {
-        return id;
-    }
+    // 页面按属性名取值，JPA 直接访问字段 | Thymeleaf usa los getters y JPA accede a los campos.
+    public Long getId() { return id; }
+    public void setId(Long id_编号) { this.id = id_编号; }
+    public Contribuyente_纳税人 getContribuyente() { return contribuyente; }
+    public void setContribuyente(Contribuyente_纳税人 contribuyente_纳税人) { this.contribuyente = contribuyente_纳税人; }
+    public String getTipo() { return tipo; }
+    public String getNumero() { return numero; }
+    public void setNumero(String numero_票号) { this.numero = numero_票号; }
+    public LocalDate getFecha() { return fecha; }
+    public String getContraparte() { return contraparte; }
 
-    public void setId(Long id_编号) {
-        this.id = id_编号;
-    }
+    public BigDecimal getBaseImponible() { return baseImponible; }
+    public void setBaseImponible(BigDecimal base_税基) { this.baseImponible = base_税基; }
+    public BigDecimal getTipoIva() { return tipoIva; }
+    public void setTipoIva(BigDecimal tipoIva_增值税率) { this.tipoIva = tipoIva_增值税率; }
+    public BigDecimal getCuotaIva() { return cuotaIva; }
+    public void setCuotaIva(BigDecimal cuotaIva_增值税额) { this.cuotaIva = cuotaIva_增值税额; }
 
-    public Contribuyente_纳税人 getContribuyente() {
-        return contribuyente;
-    }
+    public BigDecimal getPorcentajeDeducible() { return porcentajeDeducible; }
+    public void setPorcentajeDeducible(BigDecimal porcentaje_比例) { this.porcentajeDeducible = porcentaje_比例; }
+    public BigDecimal getCuotaDeducible() { return cuotaDeducible; }
+    public void setCuotaDeducible(BigDecimal cuota_可抵扣额) { this.cuotaDeducible = cuota_可抵扣额; }
+    public boolean isDeduccionConfirmada() { return deduccionConfirmada; }
+    public void setDeduccionConfirmada(boolean confirmada_已确认) { this.deduccionConfirmada = confirmada_已确认; }
 
-    public void setContribuyente(Contribuyente_纳税人 contribuyente_纳税人) {
-        this.contribuyente = contribuyente_纳税人;
-    }
-
-    public String getTipo() {
-        return tipo;
-    }
-
-    public void setTipo(String tipo_类型) {
-        this.tipo = tipo_类型;
-    }
-
-    public String getNumero() {
-        return numero;
-    }
-
-    public void setNumero(String numero_票号) {
-        this.numero = numero_票号;
-    }
-
-    public LocalDate getFecha() {
-        return fecha;
-    }
-
-    public void setFecha(LocalDate fecha_日期) {
-        this.fecha = fecha_日期;
-    }
-
-    public String getContraparte() {
-        return contraparte;
-    }
-
-    public void setContraparte(String contraparte_交易方) {
-        this.contraparte = contraparte_交易方;
-    }
-
-    public BigDecimal getBaseImponible() {
-        return baseImponible;
-    }
-
-    public void setBaseImponible(BigDecimal baseImponible_计税基础) {
-        this.baseImponible = baseImponible_计税基础;
-    }
-
-    public BigDecimal getTipoIva() {
-        return tipoIva;
-    }
-
-    public void setTipoIva(BigDecimal tipoIva_增值税率) {
-        this.tipoIva = tipoIva_增值税率;
-    }
-
-    public BigDecimal getCuotaIva() {
-        return cuotaIva;
-    }
-
-    public void setCuotaIva(BigDecimal cuotaIva_增值税额) {
-        this.cuotaIva = cuotaIva_增值税额;
-    }
-
-    public BigDecimal getPorcentajeDeducible() {
-        return porcentajeDeducible;
-    }
-
-    public void setPorcentajeDeducible(BigDecimal porcentajeDeducible_抵扣比例) {
-        this.porcentajeDeducible =
-                porcentajeDeducible_抵扣比例;
-    }
-
-    public BigDecimal getCuotaDeducible() {
-        return cuotaDeducible;
-    }
-
-    public void setCuotaDeducible(BigDecimal cuotaDeducible_可抵扣税额) {
-        this.cuotaDeducible =
-                cuotaDeducible_可抵扣税额;
-    }
-
-    public boolean isDeduccionConfirmada() {
-        return deduccionConfirmada;
-    }
-
-    public void setDeduccionConfirmada(boolean deduccionConfirmada_已确认抵扣) {
-        this.deduccionConfirmada =
-                deduccionConfirmada_已确认抵扣;
-    }
+    public BigDecimal getTotal() { return total; }
+    public void setTotal(BigDecimal total_合计) { this.total = total_合计; }
+    public String getDescripcion() { return descripcion; }
+    public void setDescripcion(String descripcion_说明) { this.descripcion = descripcion_说明; }
+    public String getNifProveedor() { return nifProveedor; }
+    public void setNifProveedor(String nifProveedor_供应商税号) { this.nifProveedor = nifProveedor_供应商税号; }
+    public DocumentoImportado_导入原件 getDocumento() { return documento; }
+    public String getOrigen() { return origen; }
 
     // 是否为销票 | Comprueba si la factura fue emitida por el titular.
     public boolean esExpedida_是否为销票() {
@@ -251,38 +184,6 @@ public class Factura_发票 {
     // 是否待确认 | Solo una factura recibida sin confirmar bloquea el cálculo.
     public boolean isDeduccionPendiente() {
         return esRecibida_是否为收票() && !deduccionConfirmada;
-    }
-
-    public BigDecimal getTotal() {
-        return total;
-    }
-
-    public void setTotal(BigDecimal total_合计) {
-        this.total = total_合计;
-    }
-
-    public String getDescripcion() {
-        return descripcion;
-    }
-
-    public void setDescripcion(String descripcion_说明) {
-        this.descripcion = descripcion_说明;
-    }
-
-    public String getNifProveedor() {
-        return nifProveedor;
-    }
-
-    public void setNifProveedor(String nifProveedor_供应商税号) {
-        this.nifProveedor = nifProveedor_供应商税号;
-    }
-
-    public DocumentoImportado_导入原件 getDocumento() {
-        return documento;
-    }
-
-    public String getOrigen() {
-        return origen;
     }
 
     // 关联原件 | Guarda la referencia al documento y la ubicación de los datos.

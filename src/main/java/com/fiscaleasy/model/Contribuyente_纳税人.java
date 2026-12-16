@@ -51,8 +51,7 @@ public class Contribuyente_纳税人 {
     private List<Declaracion_申报草稿> declaraciones;
 
     // 给 JPA 留出无参构造方法 | JPA usa este constructor sin argumentos para recuperar las entidades.
-    public Contribuyente_纳税人() {
-    }
+    public Contribuyente_纳税人() {}
 
     // 未指定税制时使用一般税制 | Aplica el régimen general si no se ha indicado otro.
     public Contribuyente_纳税人(String nif_税号, String nombre_名称, String actividad_经营活动, String email_邮箱) {
@@ -61,7 +60,7 @@ public class Contribuyente_纳税人 {
 
     // 用表单资料创建纳税人 | Construye la ficha con los datos del titular.
     public Contribuyente_纳税人(String nif_税号, String nombre_名称, String actividad_经营活动,
-                                String regimenFiscal_税制, String email_邮箱) {
+            String regimenFiscal_税制, String email_邮箱) {
         this.nif = nif_税号;
         this.nombre = nombre_名称;
         this.actividad = actividad_经营活动;
@@ -69,69 +68,16 @@ public class Contribuyente_纳税人 {
         this.email = email_邮箱;
     }
 
-    // 保留属性访问方法的标准名称，便于框架按属性名取值 | Los métodos de acceso conservan los nombres de propiedad que usa el framework.
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id_编号) {
-        this.id = id_编号;
-    }
-
-    public String getNif() {
-        return nif;
-    }
-
-    public void setNif(String nif_税号) {
-        this.nif = nif_税号;
-    }
-
-    public String getNombre() {
-        return nombre;
-    }
-
-    public void setNombre(String nombre_名称) {
-        this.nombre = nombre_名称;
-    }
-
-    public String getActividad() {
-        return actividad;
-    }
-
-    public void setActividad(String actividad_经营活动) {
-        this.actividad = actividad_经营活动;
-    }
-
-    public String getRegimenFiscal() {
-        return regimenFiscal;
-    }
-
-    public void setRegimenFiscal(String regimenFiscal_税制) {
-        this.regimenFiscal = regimenFiscal_税制;
-    }
-
-    public String getEmail() {
-        return email;
-    }
-
-    public void setEmail(String email_邮箱) {
-        this.email = email_邮箱;
-    }
-
-    public List<Factura_发票> getFacturas() {
-        return facturas;
-    }
-
-    public void setFacturas(List<Factura_发票> facturas_发票列表) {
-        this.facturas = facturas_发票列表;
-    }
-
-    public List<Declaracion_申报草稿> getDeclaraciones() {
-        return declaraciones;
-    }
-
-    public void setDeclaraciones(List<Declaracion_申报草稿> declaraciones_申报列表) {
-        this.declaraciones =
-                declaraciones_申报列表;
-    }
+    // 页面按属性名取值，JPA 直接访问字段 | Thymeleaf usa los getters y JPA accede a los campos.
+    public Long getId() { return id; }
+    public String getNif() { return nif; }
+    public void setNif(String nif_税号) { this.nif = nif_税号; }
+    public String getNombre() { return nombre; }
+    public void setNombre(String nombre_名称) { this.nombre = nombre_名称; }
+    public String getActividad() { return actividad; }
+    public void setActividad(String actividad_经营活动) { this.actividad = actividad_经营活动; }
+    public String getRegimenFiscal() { return regimenFiscal; }
+    public void setRegimenFiscal(String regimenFiscal_税制) { this.regimenFiscal = regimenFiscal_税制; }
+    public String getEmail() { return email; }
+    public void setEmail(String email_邮箱) { this.email = email_邮箱; }
 }

@@ -42,8 +42,7 @@ public class DocumentoImportado_导入原件 {
     private byte[] contenido;
 
     // 给 JPA 留出无参构造方法 | JPA usa este constructor sin argumentos para recuperar las entidades.
-    protected DocumentoImportado_导入原件() {
-    }
+    protected DocumentoImportado_导入原件() {}
 
     // 单独保存原件副本 | Conserva una copia independiente del contenido recibido.
     public DocumentoImportado_导入原件(Contribuyente_纳税人 contribuyente_纳税人,
@@ -55,25 +54,12 @@ public class DocumentoImportado_导入原件 {
         this.contenido = contenido_内容.clone();
     }
 
-    // 保留属性访问方法的标准名称，便于框架按属性名取值 | Los métodos de acceso conservan los nombres de propiedad que usa el framework.
-    public Long getId() {
-        return id;
-    }
-
-    public String getNombre() {
-        return nombre;
-    }
-
-    public String getFormato() {
-        return formato;
-    }
-
-    public String getSha256() {
-        return sha256;
-    }
+    // 页面按属性名取值，JPA 直接访问字段 | Thymeleaf usa los getters y JPA accede a los campos.
+    public Long getId() { return id; }
+    public String getNombre() { return nombre; }
+    public String getFormato() { return formato; }
+    public String getSha256() { return sha256; }
 
     // 返回副本，防止调用者修改原件 | Devuelve una copia para proteger los bytes originales.
-    public byte[] getContenido() {
-        return contenido.clone();
-    }
+    public byte[] getContenido() { return contenido.clone(); }
 }

@@ -40,13 +40,8 @@ import java.util.Map;
 @RequestMapping("/declaraciones")
 public class DeclaracionesWeb_申报 {
 
-    private static final String VISTA_DECLARACIONES_申报视图 = "declaraciones_季度申报";
     private static final String REDIRECT_DECLARACIONES_申报跳转 = "redirect:/declaraciones";
-    private static final String ATTR_MENSAJE_提示属性 = "mensaje";
     private static final String ATTR_ERROR_错误属性 = "error";
-    private static final String PARAM_CONTRIBUYENTE_ID_纳税人参数 = "contribuyenteId";
-    private static final String PARAM_EJERCICIO_年度参数 = "ejercicio";
-    private static final String PARAM_TRIMESTRE_季度参数 = "trimestre";
 
     private final Declaraciones_申报服务 declaraciones_申报服务;
     private final Contribuyentes_纳税人服务 contribuyentes_纳税人服务;
@@ -144,9 +139,10 @@ public class DeclaracionesWeb_申报 {
         int ano_年份 = ejercicio_年度 != null ? ejercicio_年度 : hoy_今天.getYear();
         int trim_季度 = trimestre_季度 != null ? trimestre_季度
                 : Periodo_纳税期间.trimestreDe_计算所属季度(hoy_今天);
-        Long titularSeleccionado_选中纳税人 = contribuyenteId_纳税人编号 != null
-                ? contribuyenteId_纳税人编号
-                : (contribuyentes_纳税人列表.isEmpty() ? null : contribuyentes_纳税人列表.get(0).getId());
+        Long titularSeleccionado_选中纳税人 = contribuyenteId_纳税人编号;
+        if (titularSeleccionado_选中纳税人 == null && !contribuyentes_纳税人列表.isEmpty()) {
+            titularSeleccionado_选中纳税人 = contribuyentes_纳税人列表.get(0).getId();
+        }
 
         try {
             if (titularSeleccionado_选中纳税人 == null) {
@@ -170,10 +166,8 @@ public class DeclaracionesWeb_申报 {
                         ? declaraciones_申报服务.obtenerPorContribuyente_按纳税人查询(contribuyenteId_纳税人编号)
                         : declaraciones_申报服务.obtenerTodas_查询全部());
         model_页面模型.addAttribute("contribuyentes", contribuyentes_纳税人列表);
-        model_页面模型.addAttribute(PARAM_CONTRIBUYENTE_ID_纳税人参数, titularSeleccionado_选中纳税人);
-        model_页面模型.addAttribute(PARAM_EJERCICIO_年度参数, ano_年份);
-        model_页面模型.addAttribute(PARAM_TRIMESTRE_季度参数, trim_季度);
-        return VISTA_DECLARACIONES_申报视图;
+        incluirPeriodo_填写期间(model_页面模型, titularSeleccionado_选中纳税人, ano_年份, trim_季度);
+        return "declaraciones_季度申报";
     }
 
     // 展示税率明细 | Entrega a la vista las filas y sus totales.
@@ -198,13 +192,11 @@ public class DeclaracionesWeb_申报 {
         try {
             declaraciones_申报服务.calcularYGuardar_计算并保存(contribuyenteId_纳税人编号,
                     ejercicio_年度, trimestre_季度);
-            flash_跳转消息.addFlashAttribute(ATTR_MENSAJE_提示属性, "Borrador interno de IVA calculado y guardado.");
+            flash_跳转消息.addFlashAttribute("mensaje", "Borrador interno de IVA calculado y guardado.");
         } catch (IllegalArgumentException | IllegalStateException ex_异常) {
             flash_跳转消息.addFlashAttribute(ATTR_ERROR_错误属性, ex_异常.getMessage());
         }
-        flash_跳转消息.addAttribute(PARAM_CONTRIBUYENTE_ID_纳税人参数, contribuyenteId_纳税人编号);
-        flash_跳转消息.addAttribute(PARAM_EJERCICIO_年度参数, ejercicio_年度);
-        flash_跳转消息.addAttribute(PARAM_TRIMESTRE_季度参数, trimestre_季度);
+        incluirPeriodo_填写期间(flash_跳转消息, contribuyenteId_纳税人编号, ejercicio_年度, trimestre_季度);
         return REDIRECT_DECLARACIONES_申报跳转;
     }
 
@@ -213,14 +205,12 @@ public class DeclaracionesWeb_申报 {
     public String marcarRevisada_标为已复核(@RequestParam("id") Long id_编号, RedirectAttributes flash_跳转消息) {
         try {
             declaraciones_申报服务.marcarRevisada_标为已复核(id_编号);
-            flash_跳转消息.addFlashAttribute(ATTR_MENSAJE_提示属性, "Declaración marcada como REVISADA.");
+            flash_跳转消息.addFlashAttribute("mensaje", "Declaración marcada como REVISADA.");
         } catch (IllegalArgumentException | IllegalStateException ex_异常) {
             flash_跳转消息.addFlashAttribute(ATTR_ERROR_错误属性, ex_异常.getMessage());
-            declaraciones_申报服务.obtenerPorId_按编号查询(id_编号).ifPresent(borrador_草稿 -> {
-                flash_跳转消息.addAttribute(PARAM_CONTRIBUYENTE_ID_纳税人参数, borrador_草稿.getContribuyente().getId());
-                flash_跳转消息.addAttribute(PARAM_EJERCICIO_年度参数, borrador_草稿.getEjercicio());
-                flash_跳转消息.addAttribute(PARAM_TRIMESTRE_季度参数, borrador_草稿.getTrimestre());
-            });
+            declaraciones_申报服务.obtenerPorId_按编号查询(id_编号).ifPresent(borrador_草稿 ->
+                    incluirPeriodo_填写期间(flash_跳转消息, borrador_草稿.getContribuyente().getId(),
+                            borrador_草稿.getEjercicio(), borrador_草稿.getTrimestre()));
         }
         return REDIRECT_DECLARACIONES_申报跳转;
     }
@@ -229,7 +219,7 @@ public class DeclaracionesWeb_申报 {
     @PostMapping("/eliminar")
     public String eliminarDeclaracion_删除申报记录(@RequestParam("id") Long id_编号, RedirectAttributes flash_跳转消息) {
         declaraciones_申报服务.eliminar_删除记录(id_编号);
-        flash_跳转消息.addFlashAttribute(ATTR_MENSAJE_提示属性, "Declaración eliminada.");
+        flash_跳转消息.addFlashAttribute("mensaje", "Declaración eliminada.");
         return REDIRECT_DECLARACIONES_申报跳转;
     }
 
@@ -264,5 +254,12 @@ public class DeclaracionesWeb_申报 {
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(nombreArchivo_文件名, StandardCharsets.UTF_8).build().toString());
+    }
+
+    // 页面渲染和跳转使用同一组筛选条件 | La vista y la redirección conservan los mismos filtros.
+    private void incluirPeriodo_填写期间(Model model_页面模型, Long id_编号, int ejercicio_年度, int trimestre_季度) {
+        model_页面模型.addAttribute("contribuyenteId", id_编号);
+        model_页面模型.addAttribute("ejercicio", ejercicio_年度);
+        model_页面模型.addAttribute("trimestre", trimestre_季度);
     }
 }

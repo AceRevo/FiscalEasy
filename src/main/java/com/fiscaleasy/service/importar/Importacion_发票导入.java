@@ -58,7 +58,7 @@ public class Importacion_发票导入 {
     // 预览表格 | Comprueba la hoja antes de pedir confirmación.
     public Vista_导入预览 previsualizar_预览表格(Long contribuyenteId_纳税人编号,
             MultipartFile archivo_文件) throws IOException {
-        Contribuyente_纳税人 titular_纳税人 = buscarTitular_查询纳税人(contribuyenteId_纳税人编号);
+        Contribuyente_纳税人 titular_纳税人 = contribuyentes_纳税人服务.exigir_查找纳税人(contribuyenteId_纳税人编号);
         Original_原件 original_原件 = Original_原件.leer_读取上传文件(archivo_文件, "XLSX");
         return revisar_检查导入行(titular_纳税人, plantilla_模板.leer_读取模板(original_原件.bytes()), original_原件);
     }
@@ -66,7 +66,7 @@ public class Importacion_发票导入 {
     // 读取文档 | Valida el tipo y conserva el original junto con las sugerencias.
     public BorradorPdf_文档草稿 leerPdf_读取文档(Long contribuyenteId_纳税人编号,
             String tipo_类型, MultipartFile archivo_文件, boolean usarOcr_强制识别) throws IOException {
-        Contribuyente_纳税人 titular_纳税人 = buscarTitular_查询纳税人(contribuyenteId_纳税人编号);
+        Contribuyente_纳税人 titular_纳税人 = contribuyentes_纳税人服务.exigir_查找纳税人(contribuyenteId_纳税人编号);
         if (!Factura_发票.TIPO_EXPEDIDA_开具类型.equals(tipo_类型)
                 && !Factura_发票.TIPO_RECIBIDA_收到类型.equals(tipo_类型)) {
             throw new IllegalArgumentException("Selecciona si la factura PDF es expedida o recibida.");
@@ -82,19 +82,13 @@ public class Importacion_发票导入 {
     // 校验复核结果 | Valida los campos corregidos antes de confirmar el PDF.
     public Vista_导入预览 revisarPdf_校验复核结果(BorradorPdf_文档草稿 borrador_草稿,
             DatosPdf_复核数据 datos_复核数据) {
-        Contribuyente_纳税人 titular_纳税人 = buscarTitular_查询纳税人(borrador_草稿.contribuyenteId());
+        Contribuyente_纳税人 titular_纳税人 = contribuyentes_纳税人服务.exigir_查找纳税人(borrador_草稿.contribuyenteId());
         String campos_字段来源 = borrador_草稿.fuentesPara_生成来源说明(datos_复核数据)
                 .entrySet().stream().sorted(Map.Entry.comparingByKey())
                 .map(entrada_来源条目 -> entrada_来源条目.getKey() + " · " + entrada_来源条目.getValue())
                 .collect(Collectors.joining("\n"));
         return revisar_检查导入行(titular_纳税人, List.of(datos_复核数据.convertir_转换复核数据(borrador_草稿.tipo(),
                 campos_字段来源)), borrador_草稿.original());
-    }
-
-    // 查询纳税人 | Comprueba que el contribuyente seleccionado existe.
-    private Contribuyente_纳税人 buscarTitular_查询纳税人(Long id_编号) {
-        return contribuyentes_纳税人服务.obtenerPorId_按编号查询(id_编号)
-                .orElseThrow(() -> new IllegalArgumentException("Contribuyente no encontrado."));
     }
 
     /*

@@ -9,7 +9,6 @@ package com.fiscaleasy.service;
 
 import com.fiscaleasy.model.Contribuyente_纳税人;
 import com.fiscaleasy.model.Factura_发票;
-import com.fiscaleasy.repository.ContribuyenteRepo_纳税人;
 import com.fiscaleasy.repository.FacturaRepo_发票;
 import com.fiscaleasy.service.iva.DeduccionPendiente_抵扣待确认;
 import com.fiscaleasy.service.iva.Periodo_纳税期间;
@@ -30,12 +29,12 @@ public class Facturas_发票服务 {
     private static final BigDecimal MAXIMO_IMPORTE_金额上限 = new BigDecimal("9999999999.99");
 
     private final FacturaRepo_发票 facturasRepo_发票仓库;
-    private final ContribuyenteRepo_纳税人 titularesRepo_纳税人仓库;
+    private final Contribuyentes_纳税人服务 contribuyentes_纳税人服务;
 
     public Facturas_发票服务(FacturaRepo_发票 facturasRepo_发票仓库,
-            ContribuyenteRepo_纳税人 titularesRepo_纳税人仓库) {
+            Contribuyentes_纳税人服务 contribuyentes_纳税人服务) {
         this.facturasRepo_发票仓库 = facturasRepo_发票仓库;
-        this.titularesRepo_纳税人仓库 = titularesRepo_纳税人仓库;
+        this.contribuyentes_纳税人服务 = contribuyentes_纳税人服务;
     }
 
     // 查询全部 | Devuelve los registros en el orden usado por la lista.
@@ -107,14 +106,22 @@ public class Facturas_发票服务 {
      */
     @Transactional
     public Factura_发票 guardar_保存发票(Factura_发票 factura_发票) {
-        factura_发票.setContribuyente(bloquearTitular_锁定纳税人(factura_发票.getContribuyente().getId()));
+        Long titularId_纳税人编号 = factura_发票.getContribuyente().getId();
+        factura_发票.setContribuyente(contribuyentes_纳税人服务.bloquear_锁定纳税人(titularId_纳税人编号));
         if (factura_发票.getId() != null) {
             Factura_发票 anterior_原记录 = facturasRepo_发票仓库.findById(factura_发票.getId())
                     .orElseThrow(() -> new IllegalArgumentException("Factura no encontrada."));
             if (anterior_原记录.getDocumento() != null
-                    && !anterior_原记录.getContribuyente().getId().equals(factura_发票.getContribuyente().getId())) {
+                    && !anterior_原记录.getContribuyente().getId().equals(titularId_纳税人编号)) {
                 throw new IllegalArgumentException(
                         "La factura importada debe conservar el contribuyente de su original.");
+            }
+            // 编辑时只补回未提交的值，抵扣仍需主动确认 | Conserva los datos omitidos sin confirmar la deducción.
+            if (factura_发票.getNifProveedor() == null) {
+                factura_发票.setNifProveedor(anterior_原记录.getNifProveedor());
+            }
+            if (factura_发票.getPorcentajeDeducible() == null && !factura_发票.isDeduccionConfirmada()) {
+                factura_发票.setPorcentajeDeducible(anterior_原记录.getPorcentajeDeducible());
             }
             factura_发票.vincularOriginal_关联原件(anterior_原记录.getDocumento(), anterior_原记录.getOrigen());
         }
@@ -124,17 +131,11 @@ public class Facturas_发票服务 {
     // 批量保存 | Guarda todas las facturas del lote en una transacción.
     @Transactional
     public void guardarLote_批量保存(Long contribuyenteId_纳税人编号, List<Factura_发票> facturas_发票列表) {
-        Contribuyente_纳税人 titular_纳税人 = bloquearTitular_锁定纳税人(contribuyenteId_纳税人编号);
+        Contribuyente_纳税人 titular_纳税人 = contribuyentes_纳税人服务.bloquear_锁定纳税人(contribuyenteId_纳税人编号);
         for (Factura_发票 factura_发票 : facturas_发票列表) {
             factura_发票.setContribuyente(titular_纳税人);
             guardarConTitularBloqueado_锁内查重保存(factura_发票);
         }
-    }
-
-    // 锁定纳税人 | Obtiene el bloqueo antes de comprobar los duplicados.
-    private Contribuyente_纳税人 bloquearTitular_锁定纳税人(Long id_编号) {
-        return titularesRepo_纳税人仓库.bloquearParaGuardarFacturas_锁定纳税人(id_编号)
-                .orElseThrow(() -> new IllegalArgumentException("Contribuyente no encontrado."));
     }
 
     // 锁内查重保存 | Comprueba la identidad de la factura antes de escribir en la base.
@@ -176,7 +177,7 @@ public class Facturas_发票服务 {
     @Transactional
     public void eliminar_删除发票(Long id_编号) {
         facturasRepo_发票仓库.findById(id_编号).ifPresent(factura_发票 -> {
-            bloquearTitular_锁定纳税人(factura_发票.getContribuyente().getId());
+            contribuyentes_纳税人服务.bloquear_锁定纳税人(factura_发票.getContribuyente().getId());
             facturasRepo_发票仓库.delete(factura_发票);
         });
     }
@@ -198,7 +199,7 @@ public class Facturas_发票服务 {
         if (contraparte_交易方 == null || contraparte_交易方.isBlank() || contraparte_交易方.length() > 120) {
             throw new IllegalArgumentException("Indica un cliente o proveedor de hasta 120 caracteres.");
         }
-        if (factura_发票.getBaseImponible() == null || factura_发票.getBaseImponible().compareTo(BigDecimal.ZERO) <= 0) {
+        if (factura_发票.getBaseImponible() == null || factura_发票.getBaseImponible().signum() <= 0) {
             throw new IllegalArgumentException("La base imponible debe ser mayor que cero.");
         }
         if (!factura_发票.tieneIvaAdmitido_检查税率()) {
@@ -217,7 +218,7 @@ public class Facturas_发票服务 {
         BigDecimal base_计税基础 = factura_发票.getBaseImponible().setScale(2, RoundingMode.HALF_UP);
         BigDecimal tipoIva_增值税率 = factura_发票.getTipoIva().setScale(2, RoundingMode.HALF_UP);
         BigDecimal cuota_税额 = base_计税基础.multiply(tipoIva_增值税率).divide(CIEN_百分基数, 2, RoundingMode.HALF_UP);
-        BigDecimal total_合计 = base_计税基础.add(cuota_税额).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal total_合计 = base_计税基础.add(cuota_税额);
         if (base_计税基础.signum() <= 0 || total_合计.compareTo(MAXIMO_IMPORTE_金额上限) > 0) {
             throw new IllegalArgumentException("La base o el total de la factura está fuera del rango admitido.");
         }
@@ -254,7 +255,7 @@ public class Facturas_发票服务 {
             }
             return CERO_零;
         }
-        if (porcentaje_百分比.compareTo(BigDecimal.ZERO) < 0 || porcentaje_百分比.compareTo(CIEN_百分基数) > 0) {
+        if (porcentaje_百分比.signum() < 0 || porcentaje_百分比.compareTo(CIEN_百分基数) > 0) {
             throw new IllegalArgumentException("El porcentaje deducible debe estar entre 0% y 100%.");
         }
         return porcentaje_百分比.setScale(2, RoundingMode.HALF_UP);

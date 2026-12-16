@@ -56,7 +56,7 @@ public class Declaracion_申报草稿 {
 
     // 状态 | Indica si el borrador se ha revisado.
     @Column(nullable = false, length = 20)
-    private String estado; // 草稿或已复核 | BORRADOR o REVISADA.
+    private String estado = ESTADO_BORRADOR_草稿状态; // 草稿或已复核 | BORRADOR o REVISADA.
 
     // 创建日期 | Día en que se guardó el cálculo.
     @Column(name = "fecha_creacion", nullable = false)
@@ -68,111 +68,37 @@ public class Declaracion_申报草稿 {
     private String preparacion;
 
     // 给 JPA 留出无参构造方法 | JPA usa este constructor sin argumentos para recuperar las entidades.
-    public Declaracion_申报草稿() {
-    }
+    public Declaracion_申报草稿() {}
 
-    // 保存本次计算的期间、汇总和状态 | Recoge el periodo, los totales y el estado del cálculo.
-    public Declaracion_申报草稿(Contribuyente_纳税人 contribuyente_纳税人, Integer ejercicio_年度,
-                                Integer trimestre_季度, String modelo_表单型号,
-                                BigDecimal ivaDevengado_销项税, BigDecimal ivaDeducible_可抵扣额, BigDecimal resultado_结果,
-                                String estado_状态, LocalDate fechaCreacion_创建日期) {
+    // 新草稿统一使用 303，保存当季的两项税额及其差额 | El borrador 303 guarda las cuotas y su diferencia.
+    public Declaracion_申报草稿(Contribuyente_纳税人 contribuyente_纳税人, int ejercicio_年度, int trimestre_季度,
+            BigDecimal ivaDevengado_销项税, BigDecimal ivaDeducible_可抵扣额,
+            BigDecimal resultado_结果, LocalDate fecha_日期) {
         this.contribuyente = contribuyente_纳税人;
         this.ejercicio = ejercicio_年度;
         this.trimestre = trimestre_季度;
-        this.modelo = modelo_表单型号;
         this.ivaDevengado = ivaDevengado_销项税;
         this.ivaDeducible = ivaDeducible_可抵扣额;
         this.resultado = resultado_结果;
-        this.estado = estado_状态;
-        this.fechaCreacion = fechaCreacion_创建日期;
+        this.fechaCreacion = fecha_日期;
     }
 
-    // 保留属性访问方法的标准名称，便于框架按属性名取值 | Los métodos de acceso conservan los nombres de propiedad que usa el framework.
-    public Long getId() {
-        return id;
-    }
+    // 页面按属性名取值，JPA 直接访问字段 | Thymeleaf usa los getters y JPA accede a los campos.
+    public Long getId() { return id; }
+    public Contribuyente_纳税人 getContribuyente() { return contribuyente; }
+    public Integer getEjercicio() { return ejercicio; }
+    public Integer getTrimestre() { return trimestre; }
+    public String getModelo() { return modelo; }
+    public BigDecimal getIvaDevengado() { return ivaDevengado; }
+    public BigDecimal getIvaDeducible() { return ivaDeducible; }
+    public BigDecimal getResultado() { return resultado; }
+    public String getEstado() { return estado; }
+    public LocalDate getFechaCreacion() { return fechaCreacion; }
+    public String getPreparacion() { return preparacion; }
+    public void setPreparacion(String preparacion_申报快照) { this.preparacion = preparacion_申报快照; }
 
-    public void setId(Long id_编号) {
-        this.id = id_编号;
-    }
-
-    public Contribuyente_纳税人 getContribuyente() {
-        return contribuyente;
-    }
-
-    public void setContribuyente(Contribuyente_纳税人 contribuyente_纳税人) {
-        this.contribuyente = contribuyente_纳税人;
-    }
-
-    public Integer getEjercicio() {
-        return ejercicio;
-    }
-
-    public void setEjercicio(Integer ejercicio_年度) {
-        this.ejercicio = ejercicio_年度;
-    }
-
-    public Integer getTrimestre() {
-        return trimestre;
-    }
-
-    public void setTrimestre(Integer trimestre_季度) {
-        this.trimestre = trimestre_季度;
-    }
-
-    public String getModelo() {
-        return modelo;
-    }
-
-    public void setModelo(String modelo_表单型号) {
-        this.modelo = modelo_表单型号;
-    }
-
-    public BigDecimal getIvaDevengado() {
-        return ivaDevengado;
-    }
-
-    public void setIvaDevengado(BigDecimal ivaDevengado_销项税) {
-        this.ivaDevengado = ivaDevengado_销项税;
-    }
-
-    public BigDecimal getIvaDeducible() {
-        return ivaDeducible;
-    }
-
-    public void setIvaDeducible(BigDecimal ivaDeducible_可抵扣额) {
-        this.ivaDeducible = ivaDeducible_可抵扣额;
-    }
-
-    public BigDecimal getResultado() {
-        return resultado;
-    }
-
-    public void setResultado(BigDecimal resultado_结果) {
-        this.resultado = resultado_结果;
-    }
-
-    public String getEstado() {
-        return estado;
-    }
-
-    public void setEstado(String estado_状态) {
-        this.estado = estado_状态;
-    }
-
-    public LocalDate getFechaCreacion() {
-        return fechaCreacion;
-    }
-
-    public void setFechaCreacion(LocalDate fechaCreacion_创建日期) {
-        this.fechaCreacion = fechaCreacion_创建日期;
-    }
-
-    public String getPreparacion() {
-        return preparacion;
-    }
-
-    public void setPreparacion(String preparacion_申报快照) {
-        this.preparacion = preparacion_申报快照;
+    // 复核通过后更新草稿状态 | Marca el borrador tras comprobar que sigue vigente.
+    public void marcarRevisada_标为已复核() {
+        estado = ESTADO_REVISADA_已复核状态;
     }
 }

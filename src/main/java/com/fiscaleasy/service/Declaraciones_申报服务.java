@@ -10,7 +10,6 @@ package com.fiscaleasy.service;
 import com.fiscaleasy.model.Contribuyente_纳税人;
 import com.fiscaleasy.model.Declaracion_申报草稿;
 import com.fiscaleasy.model.Factura_发票;
-import com.fiscaleasy.repository.ContribuyenteRepo_纳税人;
 import com.fiscaleasy.repository.DeclaracionRepo_申报;
 import com.fiscaleasy.repository.OriginalRepo_原件;
 import com.fiscaleasy.service.iva.Periodo_纳税期间;
@@ -37,7 +36,7 @@ public class Declaraciones_申报服务 {
     private static final BigDecimal CERO_零 = BigDecimal.ZERO.setScale(2);
 
     private final DeclaracionRepo_申报 borradoresRepo_申报仓库;
-    private final ContribuyenteRepo_纳税人 titularesRepo_纳税人仓库;
+    private final Contribuyentes_纳税人服务 contribuyentes_纳税人服务;
     private final Facturas_发票服务 facturas_发票服务;
     private final OriginalRepo_原件 documentos_原件仓库;
 
@@ -45,11 +44,11 @@ public class Declaraciones_申报服务 {
     private final ObjectMapper json_转换器;
 
     public Declaraciones_申报服务(DeclaracionRepo_申报 borradoresRepo_申报仓库,
-            ContribuyenteRepo_纳税人 titularesRepo_纳税人仓库,
+            Contribuyentes_纳税人服务 contribuyentes_纳税人服务,
             Facturas_发票服务 facturas_发票服务, OriginalRepo_原件 documentos_原件仓库,
             ObjectMapper json_转换器) {
         this.borradoresRepo_申报仓库 = borradoresRepo_申报仓库;
-        this.titularesRepo_纳税人仓库 = titularesRepo_纳税人仓库;
+        this.contribuyentes_纳税人服务 = contribuyentes_纳税人服务;
         this.facturas_发票服务 = facturas_发票服务;
         this.documentos_原件仓库 = documentos_原件仓库;
         this.json_转换器 = json_转换器;
@@ -74,7 +73,7 @@ public class Declaraciones_申报服务 {
     // 按税率汇总 | Calcula las filas del trimestre sin crear otro borrador.
     public List<ResumenIva_税率汇总> obtenerDesglosePorTipoIva_按税率汇总(Long contribuyenteId_纳税人编号,
             int ejercicio_年度, int trimestre_季度) {
-        buscarContribuyente_查找纳税人(contribuyenteId_纳税人编号);
+        contribuyentes_纳税人服务.exigir_查找纳税人(contribuyenteId_纳税人编号);
         return desglosar_按税率分类(facturasValidas_核对季度发票(contribuyenteId_纳税人编号,
                 ejercicio_年度, trimestre_季度));
     }
@@ -134,7 +133,7 @@ public class Declaraciones_申报服务 {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Declaracion_申报草稿 calcularYGuardar_计算并保存(Long contribuyenteId_纳税人编号,
             int ejercicio_年度, int trimestre_季度) {
-        Contribuyente_纳税人 contribuyente_纳税人 = bloquearContribuyente_锁定纳税人(contribuyenteId_纳税人编号);
+        Contribuyente_纳税人 contribuyente_纳税人 = contribuyentes_纳税人服务.bloquear_锁定纳税人(contribuyenteId_纳税人编号);
         List<Factura_发票> facturas_发票列表 = facturasValidas_核对季度发票(contribuyenteId_纳税人编号,
                 ejercicio_年度, trimestre_季度);
         for (Factura_发票 factura_发票 : facturas_发票列表) {
@@ -148,14 +147,15 @@ public class Declaraciones_申报服务 {
         Periodo_纳税期间 periodo_期间 = Periodo_纳税期间.trimestre_确定季度范围(ejercicio_年度,
                 trimestre_季度);
         List<Preparacion_申报快照.Linea_发票明细> lineas_行列表 = detallar_生成逐票明细(facturas_发票列表);
+        BigDecimal resultado_结果 = totales_合计.resultado_计算税额差();
         Declaracion_申报草稿 declaracion_申报记录 = new Declaracion_申报草稿(contribuyente_纳税人,
-                ejercicio_年度, trimestre_季度, Declaracion_申报草稿.MODELO_303_表单编号,
-                totales_合计.devengado(), totales_合计.deducible(), totales_合计.resultado_计算税额差(),
-                Declaracion_申报草稿.ESTADO_BORRADOR_草稿状态, Periodo_纳税期间.hoy_获取当地日期());
+                ejercicio_年度, trimestre_季度,
+                totales_合计.devengado(), totales_合计.deducible(), resultado_结果,
+                Periodo_纳税期间.hoy_获取当地日期());
         Preparacion_申报快照 preparacion_申报快照 = new Preparacion_申报快照(contribuyente_纳税人.getNombre(),
                 contribuyente_纳税人.getNif(),
                 periodo_期间.inicio(), periodo_期间.fin(), Preparacion_申报快照.REGLA_VIGENTE_现行规则, lineas_行列表,
-                Preparacion_申报快照.comprobar_收集核对提示(lineas_行列表, totales_合计.resultado_计算税额差()));
+                Preparacion_申报快照.comprobar_收集核对提示(lineas_行列表, resultado_结果));
         try {
             // 保存当时的输入，让历史草稿可以独立复核 | Conserva los datos de entonces para poder revisar el cálculo más adelante.
             declaracion_申报记录.setPreparacion(json_转换器.writeValueAsString(preparacion_申报快照));
@@ -227,20 +227,8 @@ public class Declaraciones_申报服务 {
         // 只比较合计会漏掉金额相同的替换发票 | Comparar solo el total ocultaría una sustitución de igual importe.
         return !datos_快照数据.regla().equals(Preparacion_申报快照.REGLA_VIGENTE_现行规则)
                 || !datos_快照数据.titular().equals(titular_纳税人.getNombre())
-                        || !datos_快照数据.nif().equals(titular_纳税人.getNif())
+                || !datos_快照数据.nif().equals(titular_纳税人.getNif())
                 || !datos_快照数据.facturas().equals(detallar_生成逐票明细(actuales_当前记录));
-    }
-
-    // 查找纳税人 | Exige un titular válido antes de consultar el desglose.
-    private Contribuyente_纳税人 buscarContribuyente_查找纳税人(Long contribuyenteId_纳税人编号) {
-        return titularesRepo_纳税人仓库.findById(contribuyenteId_纳税人编号)
-                .orElseThrow(() -> new IllegalArgumentException("Contribuyente no encontrado."));
-    }
-
-    // 锁定纳税人 | Coordina el cálculo con las escrituras del mismo titular.
-    private Contribuyente_纳税人 bloquearContribuyente_锁定纳税人(Long contribuyenteId_纳税人编号) {
-        return titularesRepo_纳税人仓库.bloquearParaGuardarFacturas_锁定纳税人(contribuyenteId_纳税人编号)
-                .orElseThrow(() -> new IllegalArgumentException("Contribuyente no encontrado."));
     }
 
     // 查找草稿 | Informa si la declaración solicitada ya no existe.
@@ -257,12 +245,11 @@ public class Declaraciones_申报服务 {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void marcarRevisada_标为已复核(Long id_编号) {
         Declaracion_申报草稿 declaracion_申报记录 = buscarBorrador_查找草稿(id_编号);
-        bloquearContribuyente_锁定纳税人(declaracion_申报记录.getContribuyente().getId());
+        contribuyentes_纳税人服务.bloquear_锁定纳税人(declaracion_申报记录.getContribuyente().getId());
         if (desactualizada_判断数据变动(declaracion_申报记录, leerPreparacion_解析申报快照(declaracion_申报记录))) {
             throw new IllegalStateException("Los datos del borrador han cambiado. Calcula un nuevo borrador.");
         }
-        declaracion_申报记录.setEstado(Declaracion_申报草稿.ESTADO_REVISADA_已复核状态);
-        borradoresRepo_申报仓库.save(declaracion_申报记录);
+        declaracion_申报记录.marcarRevisada_标为已复核();
     }
 
     // 删除记录 | Elimina el registro identificado por su clave.
