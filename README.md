@@ -127,12 +127,16 @@ En **Declaraciones**, revisa las facturas recibidas que tengan deducciones pendi
 
 **Descargar preparación XLSX** genera las hojas **Resumen**, **Facturas**, **Incidencias** y **Reglas** a partir de esa copia guardada. **Libros internos** conserva la exportación sencilla acumulada.
 
-### Preparación · AEAT (2026)
+### Preparación · 303 (2026)
+
+En **IVA trimestral → Historial de borradores → Preparación · 303**, pulsa la imagen para ampliarla o **Descargar PDF** para guardar la misma página. El PDF resume en una hoja A4 las casillas aplicables del [modelo publicado en el BOE](https://www.boe.es/boe/dias/2026/01/26/pdfs/BOE-A-2026-1761.pdf#page=12). Es un borrador de consulta sin validez para presentar.
+
+**ES** muestra la interfaz y el PDF en español. **ES + ZH** añade notas en chino después del texto en español. El navegador recuerda la selección. Los datos originales, el fichero `.303` y los libros de Excel conservan su formato.
 
 Abre el borrador vigente en el historial. Solo se admiten operaciones interiores corrientes en régimen general trimestral al 4 %, 10 % o 21 %, con deducción en el trimestre de expedición. Los datos adicionales se utilizan solo en la descarga.
 
 - **Libros AEAT XLSX**. Confirma la actividad única (A03, A04 o A05 y epígrafe IAE), los NIF españoles y las fechas reales de recepción. Para facturas F1, operación en la fecha de expedición, sin recargo ni inversión del sujeto pasivo. El fichero conserva las tres filas de cabeceras de la [plantilla de la AEAT](https://sede.agenciatributaria.gob.es/Sede/iva/libros-registro.html) y acumula desde enero. Compruébalo con el [validador de libros](https://www2.agenciatributaria.gob.es/wlpl/PACM-SERV/validarLLRs.html).
-- **Modelo 303**. Indica el NIF del desarrollador del programa y verifica las condiciones antes de descargar el [formato 2026 v1.01](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_300_399/archivos_26/DR303e26v101.xlsx). Solo declaración ordinaria, 100 % Estado, obligación de presentar el 390, sin SII, bienes de inversión, saldos previos ni ajustes. Resultado a ingresar sin domiciliación, a compensar o cero. Comprueba los datos censales y los avisos en el [simulador 303](https://www2.agenciatributaria.gob.es/wlpl/A303-FWME/E2026/OPEN/index.zul) mediante **Importar → Validar**.
+- **Archivo .303 para la AEAT**. Indica el NIF del desarrollador del programa y verifica las condiciones antes de descargar el [formato 2026 v1.01](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_300_399/archivos_26/DR303e26v101.xlsx). Solo declaración ordinaria, 100 % Estado, obligación de presentar el 390, sin SII, bienes de inversión, saldos previos ni ajustes. Resultado a ingresar sin domiciliación, a compensar o cero. Comprueba los datos censales y los avisos en el [simulador 303](https://www2.agenciatributaria.gob.es/wlpl/A303-FWME/E2026/OPEN/index.zul) mediante **Importar → Validar**.
 
 ## 6. Pruebas automatizadas
 

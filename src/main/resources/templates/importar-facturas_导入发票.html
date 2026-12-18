@@ -25,7 +25,7 @@
             <a th:href="@{/facturas/importar/plantilla}">Descargar plantilla XLSX</a>
             <form th:action="@{/facturas/importar/previsualizar}"
                 method="post" enctype="multipart/form-data" class="fields">
-                <div th:replace="~{fragments/comunes_共用片段 :: titular('contribuyenteId', true, 'Selecciona un contribuyente')}"></div>
+                <div th:replace="~{fragments/comunes_共用片段 :: titular('contribuyenteId', true, 'Selecciona')}"></div>
                 <div class="full">
                     <label for="archivo">Archivo XLSX</label>
                     <input id="archivo" name="archivo" type="file" accept=".xlsx" required>
@@ -42,11 +42,11 @@
             <p class="panel-intro">Una factura de hasta 5 páginas y 1 MB. OCR en español para páginas escaneadas.</p>
             <form th:action="@{/facturas/importar/previsualizar-pdf}" method="post" enctype="multipart/form-data"
                 class="fields">
-                <div th:replace="~{fragments/comunes_共用片段 :: titular('contribuyentePdf', true, 'Selecciona un contribuyente')}"></div>
+                <div th:replace="~{fragments/comunes_共用片段 :: titular('contribuyentePdf', true, 'Selecciona')}"></div>
                 <div>
                     <label for="tipoPdf">Tipo</label>
                     <select id="tipoPdf" name="tipo" required>
-                        <option value="">Selecciona un tipo</option>
+                        <option value="">Selecciona</option>
                         <option value="EXPEDIDA" th:selected="${tipoPdf == 'EXPEDIDA'}">Expedida</option>
                         <option value="RECIBIDA" th:selected="${tipoPdf == 'RECIBIDA'}">Recibida</option>
                     </select>
@@ -157,7 +157,7 @@
                         <th scope="row" th:unless="${origenPdf == true}" th:text="${fila.numeroFila}"></th>
                         <td th:text="${fila.tipo}"></td>
                         <td>
-                            <span th:text="${fila.numero}"></span>
+                            <span translate="no" th:text="${fila.numero}"></span>
                             <small th:text="${fuentesPdf['numero']}"></small>
                         </td>
                         <td>
@@ -165,7 +165,7 @@
                             <small th:text="${fuentesPdf['fecha']}"></small>
                         </td>
                         <td>
-                            <span th:text="${fila.contraparte}"></span>
+                            <span translate="no" th:text="${fila.contraparte}"></span>
                             <small th:text="${fuentesPdf['contraparte']}"></small>
                             <small th:if="${fila.nifProveedor != null}"
                                 th:text="|ID fiscal: ${fila.nifProveedor}|"></small>
@@ -180,7 +180,7 @@
                             <small th:text="${fuentesPdf['tipoIva']}"></small>
                         </td>
                         <td>
-                            <span th:text="${fila.descripcion}"></span>
+                            <span translate="no" th:text="${fila.descripcion}"></span>
                             <small th:text="${fuentesPdf['descripcion']}"></small>
                         </td>
                         <td>

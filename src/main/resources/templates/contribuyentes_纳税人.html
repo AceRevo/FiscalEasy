@@ -33,11 +33,11 @@
                 <tbody>
                     <tr th:each="c : ${contribuyentes}">
                         <th scope="row">
-                            <span th:text="${c.nombre}"></span>
+                            <span translate="no" th:text="${c.nombre}"></span>
                             <small th:text="${c.nif}"></small>
                         </th>
                         <td>
-                            <span th:text="${c.actividad}"></span>
+                            <span translate="no" th:text="${c.actividad}"></span>
                             <small th:text="${c.regimenFiscal}"></small>
                         </td>
                         <td th:text="${#strings.isEmpty(c.email) ? '—' : c.email}"></td>
@@ -83,7 +83,7 @@
                     th:value="${contribuyenteEditar != null ? contribuyenteEditar.regimenFiscal : 'Régimen general'}" required>
             </div>
             <div>
-                <label for="email">Email</label>
+                <label for="email">Correo electrónico</label>
                 <input type="email" id="email" name="email" th:value="${contribuyenteEditar?.email}">
             </div>
             <div class="full actions">

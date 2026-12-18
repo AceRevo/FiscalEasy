@@ -9,14 +9,14 @@
     <header class="page-heading">
         <div>
             <h1>Origen de la factura</h1>
-            <p th:text="|${factura.numero} · ${factura.contraparte}|"></p>
+            <p translate="no" th:text="|${factura.numero} · ${factura.contraparte}|"></p>
         </div>
         <a class="button primary" th:href="@{/facturas/original(id=${factura.id})}">Descargar original</a>
     </header>
     <!--/* 用指纹、表格行号或页码定位数据 | Identifica los datos por huella, fila o página. */-->
     <section class="panel padded reading-panel" aria-label="Archivo y procedencia">
         <dl class="source-list">
-            <div><dt>Archivo original</dt><dd th:text="${factura.documento.nombre}"></dd></div>
+            <div><dt>Archivo original</dt><dd translate="no" th:text="${factura.documento.nombre}"></dd></div>
             <div><dt>Huella SHA-256</dt><dd><code th:text="${factura.documento.sha256}"></code></dd></div>
             <div><dt>Origen registrado al importar</dt><dd class="source-lines" th:text="${factura.origen}"></dd></div>
         </dl>

@@ -23,14 +23,23 @@
     <dl th:replace="~{fragments/comunes_共用片段 :: resumen(${borrador.ivaDevengado}, ${borrador.ivaDeducible},
         ${borrador.resultado}, 'Resultado del borrador')}"></dl>
 
+    <p class="alert warning" th:if="${!preparacion.desactualizada and acumuladas == null and avisoLibros == null}">
+        El modelo 303 solo está disponible para borradores de 2026 en régimen general.
+    </p>
     <!--/* 只为本次下载补充资料 | Los datos adicionales se usan solo en la descarga. */-->
-    <section class="panel padded fields" th:if="${acumuladas != null or avisoLibros != null}">
-        <h2 class="full">AEAT · 2026</h2>
-        <p class="full">Solo régimen general trimestral, operaciones interiores corrientes y deducciones en el mismo trimestre.
-            Valida los ficheros en la <a href="https://sede.agenciatributaria.gob.es/Sede/iva/presentar-declaracion-iva-modelo-303/gestiones.html"
-            target="_blank" rel="noopener">sede de la AEAT</a>. La descarga no presenta la declaración.</p>
-        <details class="full">
-            <summary class="button">Modelo 303 · <span th:text="|${borrador.trimestre}T|"></span></summary>
+    <section class="panel padded aeat" th:if="${acumuladas != null or avisoLibros != null}">
+        <header class="cabecera-303">
+            <h2><span>Modelo 303</span> · <span th:text="|${borrador.trimestre}T · ${borrador.ejercicio}|"></span></h2>
+            <a th:if="${modelo303 != null}" class="button primary" data-303
+               th:href="@{/declaraciones/preparacion/303.pdf(id=${borrador.id})}">Descargar PDF</a>
+        </header>
+        <p class="panel-intro">Solo régimen general trimestral, operaciones interiores corrientes y deducciones en el mismo trimestre.
+            El PDF es un borrador sin validez para presentar.
+            <a href="https://sede.agenciatributaria.gob.es/Sede/iva/presentar-declaracion-iva-modelo-303/gestiones.html"
+            target="_blank" rel="noopener">Validar archivos en la sede de la AEAT</a></p>
+        <p th:if="${aviso303}" class="alert warning" th:text="${aviso303}"></p>
+        <details th:if="${modelo303 != null}">
+            <summary class="button">Archivo .303 para la AEAT</summary>
             <form class="fields padded" method="post" th:action="@{/declaraciones/aeat}">
                 <input type="hidden" name="id" th:value="${borrador.id}">
                 <label>NIF del desarrollador del programa
@@ -40,11 +49,11 @@
                     sin SII, regímenes especiales, prorrata, concurso, bienes de inversión, saldos previos ni otros ajustes.
                     Resultado <strong th:text="${borrador.resultado.signum() > 0 ? 'a ingresar sin domiciliación' :
                         (borrador.resultado.signum() &lt; 0 ? 'a compensar' : 'cero')}"></strong>.</label>
-                <div class="full"><button type="submit" name="formato" value="303">Descargar Modelo 303</button></div>
+                <div class="full"><button type="submit" name="formato" value="303">Descargar Modelo 303 (.303)</button></div>
             </form>
         </details>
         <p th:if="${avisoLibros}" class="alert warning" th:text="${avisoLibros}"></p>
-        <details class="full" th:if="${acumuladas != null}">
+        <details th:if="${acumuladas != null}">
             <summary class="button">Libros AEAT XLSX · desde enero</summary>
             <form class="padded" method="post" th:action="@{/declaraciones/aeat}">
                 <input type="hidden" name="id" th:value="${borrador.id}">
@@ -55,7 +64,7 @@
                         <thead><tr><th>Factura</th><th>Cliente o proveedor</th><th>NIF español</th><th>Recepción</th></tr></thead>
                         <tbody><tr th:each="f : ${acumuladas}">
                             <th scope="row" th:text="|${f.numero} · ${f.fecha}|"></th>
-                            <td th:text="${f.contraparte}"></td>
+                            <td translate="no" th:text="${f.contraparte}"></td>
                             <td><input required minlength="9" maxlength="9" th:name="|nif_${f.id}|" th:value="${f.nifProveedor}"
                                 th:readonly="${f.nifProveedor != null}" th:attr="aria-label=|NIF de ${f.numero}|"></td>
                             <td><input th:if="${f.tipo == 'RECIBIDA'}" type="date" required th:name="|fecha_${f.id}|"
@@ -69,6 +78,12 @@
                 <button type="submit" name="formato" value="xlsx">Descargar libros AEAT</button>
             </form>
         </details>
+        <div class="vista-303" th:if="${modelo303 != null}" th:with="imagen=@{/declaraciones/preparacion/303.png(id=${borrador.id})}">
+            <a th:href="${imagen}" data-303 target="_blank" rel="noopener" title="Ampliar borrador">
+                <img th:src="${imagen}" loading="lazy" data-303 alt="Vista previa del modelo 303" width="1190" height="1683">
+            </a>
+            <p class="alert warning" role="alert" hidden>No se pudo cargar el borrador. Actualiza la página.</p>
+        </div>
     </section>
 
     <!--/* 按原始发票逐行展示金额及来源 | Muestra los importes y el origen de cada factura. */-->
@@ -94,10 +109,10 @@
                 </thead>
                 <tbody>
                     <tr th:each="f : ${datos.facturas}">
-                        <th scope="row" th:text="${f.numero}"></th>
+                        <th scope="row" translate="no" th:text="${f.numero}"></th>
                         <td th:text="|${f.fecha} · ${f.tipo}|"></td>
                         <td>
-                            <span th:text="${f.contraparte}"></span>
+                            <span translate="no" th:text="${f.contraparte}"></span>
                             <small th:if="${f.nifProveedor != null}" th:text="${f.nifProveedor}"></small>
                         </td>
                         <td class="nowrap" th:text="|${f.base} € × ${f.tasa} %|"></td>
@@ -107,7 +122,7 @@
                         <td class="numeric" th:text="${f.deducible}"></td>
                         <td>
                             <details th:if="${f.original != null}">
-                                <summary th:text="${f.original.archivo}"></summary>
+                                <summary translate="no" th:text="${f.original.archivo}"></summary>
                                 <a th:href="@{/facturas/documento(id=${f.original.id})}">Descargar original</a>
                                 <code th:text="${f.original.sha256}"></code>
                                 <small class="source-lines" th:text="${f.original.ubicacion}"></small>

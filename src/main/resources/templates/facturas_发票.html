@@ -47,9 +47,9 @@
                 <tbody>
                     <tr th:each="f : ${facturas}" th:attr="data-factura-id=${f.id}">
                         <th scope="row">
-                            <span class="desktop" th:text="${f.numero}"></span>
+                            <span class="desktop" translate="no" th:text="${f.numero}"></span>
                             <a class="mobile" th:href="@{/facturas/editar(id=${f.id})} + '#formulario-factura'"
-                                th:text="${f.numero}"></a>
+                                translate="no" th:text="${f.numero}"></a>
                             <small th:text="${f.fecha}"></small>
                         </th>
                         <td>
@@ -57,7 +57,7 @@
                             <span th:if="${f.tipo == 'RECIBIDA'}" class="status">Recibida</span>
                         </td>
                         <td>
-                            <span th:text="${f.contraparte}"></span>
+                            <span translate="no" th:text="${f.contraparte}"></span>
                             <small th:if="${f.nifProveedor != null}" th:text="${f.nifProveedor}"></small>
                             <small th:text="|Titular · ${f.contribuyente.nombre}|"></small>
                         </td>

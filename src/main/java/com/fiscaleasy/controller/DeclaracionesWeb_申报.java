@@ -16,6 +16,7 @@ import com.fiscaleasy.service.iva.DeduccionPendiente_抵扣待确认;
 import com.fiscaleasy.service.iva.Periodo_纳税期间;
 import com.fiscaleasy.service.iva.Preparacion_申报快照;
 import com.fiscaleasy.service.iva.ResumenIva_税率汇总;
+import com.fiscaleasy.service.iva.Vista303_申报预览;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.CacheControl;
@@ -25,6 +26,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -63,6 +65,11 @@ public class DeclaracionesWeb_申报 {
         var d_草稿 = copia_快照.borrador();
         if (Aeat_税务导出.admite_支持申报(copia_快照)) {
             try {
+                model_页面模型.addAttribute("modelo303", Aeat_税务导出.datos303_申报栏位(copia_快照));
+            } catch (IllegalArgumentException ex) {
+                model_页面模型.addAttribute("aviso303", ex.getMessage());
+            }
+            try {
                 model_页面模型.addAttribute("acumuladas", excel_表格导出.acumuladas_累计发票(
                         d_草稿.getContribuyente().getId(), 2026, d_草稿.getTrimestre()));
             } catch (DeduccionPendiente_抵扣待确认 ex_异常) {
@@ -70,6 +77,26 @@ public class DeclaracionesWeb_申报 {
             }
         }
         return "preparacion-iva_申报明细";
+    }
+
+    // 预览与下载都要重查快照 | No se reutiliza una vista previa si han cambiado las facturas.
+    @GetMapping("/preparacion/303.{formato:png|pdf}")
+    public ResponseEntity<byte[]> vista303_预览申报(@RequestParam("id") Long id,
+            @PathVariable("formato") String formato, @RequestParam(defaultValue = "es", name = "idioma") String idioma)
+            throws java.io.IOException {
+        try {
+            var datos = Aeat_税务导出.datos303_申报栏位(buscarPreparacion_查询申报快照(id));
+            boolean pdf = formato.equals("pdf");
+            var respuesta = ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .contentType(pdf ? MediaType.APPLICATION_PDF : MediaType.IMAGE_PNG);
+            if (pdf) respuesta.header(HttpHeaders.CONTENT_DISPOSITION,
+                    "attachment; filename=\"Modelo303-2026-" + datos.trimestre() + "T-borrador.pdf\"");
+            return respuesta.body(Vista303_申报预览.generar_生成(datos, idioma.equals("zh"), pdf));
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
 
     // 导出时重新核对快照。税号不放进 URL | Revalida el borrador y recibe los NIF por POST.

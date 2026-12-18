@@ -14,6 +14,8 @@ import com.fiscaleasy.service.Declaraciones_申报服务;
 import com.fiscaleasy.service.Facturas_发票服务;
 import com.fiscaleasy.service.excel.Exportar_表格导出;
 import com.fiscaleasy.service.iva.ResumenIva_税率汇总;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -85,6 +87,19 @@ class TestFiscalEasy_系统集成测试 {
         assertThat(p1.substring(712, 746)).isEqualTo("0000000000000250000000000000000263");
         assertThat(fichero.substring(1909 + 407, 1909 + 424)).isEqualTo("00000000000001837");
 
+        mockMvc_模拟客户端.perform(get("/declaraciones/preparacion").param("id", id))
+                .andExpect(content().string(containsString("303.png?id=" + id)))
+                .andExpect(content().string(containsString("303.pdf?id=" + id)))
+                .andExpect(content().string(containsString("Descargar Modelo 303")));
+        String es = leerPdf_读取草稿(id, "es");
+        assertThat(es).contains("23456789D", "21,00", "2,63", "18,37", "No enviado a la AEAT")
+                .doesNotMatch("(?s).*\\p{IsHan}.*");
+        assertThat(leerPdf_读取草稿(id, "zh")).contains("IVA devengado", "销项税", "18,37", "未向税务局提交");
+        byte[] imagen = mockMvc_模拟客户端.perform(get("/declaraciones/preparacion/303.png").param("id", id))
+                .andExpect(status().isOk()).andExpect(content().contentType("image/png"))
+                .andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse().getContentAsByteArray();
+        assertThat(javax.imageio.ImageIO.read(new ByteArrayInputStream(imagen)).getWidth()).isGreaterThan(1000);
+
         var libros = post("/declaraciones/aeat").param("id", id).param("formato", "xlsx").param("conforme", "si")
                 .param("iae", "A036533").param("nif_" + enero.getId(), "12345678Z")
                 .param("nif_" + venta.getId(), "12345678Z").param("nif_" + compra.getId(), "B12345674");
@@ -108,12 +123,50 @@ class TestFiscalEasy_系统集成测试 {
         mockMvc_模拟客户端.perform(modelo).andExpect(status().isOk());
         guardarExpedida_保存测试销票(c, "0003", LocalDate.of(2026, 4, 5));
         mockMvc_模拟客户端.perform(modelo).andExpect(status().isConflict());
+        for (String formato : List.of("pdf", "png")) {
+            mockMvc_模拟客户端.perform(get("/declaraciones/preparacion/303." + formato).param("id", id))
+                    .andExpect(status().isConflict()).andExpect(header().doesNotExist("Content-Disposition"));
+        }
         mockMvc_模拟客户端.perform(libros).andExpect(status().isConflict());
         guardarExpedida_保存测试销票(c, "2025-01", LocalDate.of(2025, 1, 1));
         var anterior = declaraciones_申报服务.calcularYGuardar_计算并保存(c.getId(), 2025, 1);
+        mockMvc_模拟客户端.perform(get("/declaraciones/preparacion/303.pdf").param("id", anterior.getId().toString()))
+                .andExpect(status().isConflict());
         mockMvc_模拟客户端.perform(post("/declaraciones/aeat").param("id", anterior.getId().toString())
                 .param("formato", "303").param("nifED", "12345678Z").param("conforme", "si"))
                 .andExpect(status().isConflict()).andExpect(header().doesNotExist("Content-Disposition"));
+    }
+
+    // 低税率按栏汇总 | Las filas 01–06 conservan las bases y cuotas de los tipos reducidos.
+    @Test
+    void aeat_核对多档税率() throws Exception {
+        var c = nuevoTitular_创建测试纳税人();
+        int numero = 0;
+        for (int tipo : List.of(4, 10, 4)) {
+            facturas_发票服务.guardar_保存发票(new Factura_发票(c, "EXPEDIDA", "V" + ++numero,
+                    LocalDate.of(2026, 2, 1), "Cliente", BigDecimal.TEN, BigDecimal.valueOf(tipo), null));
+        }
+        var d = declaraciones_申报服务.calcularYGuardar_计算并保存(c.getId(), 2026, 1);
+        String id = d.getId().toString();
+        assertThat(leerPdf_读取草稿(id, "es")).contains("20,00", "0,80", "1,00", "1,80");
+        String datos = mockMvc_模拟客户端.perform(post("/declaraciones/aeat").param("id", id).param("formato", "303")
+                        .param("conforme", "si").param("nifED", "12345678Z")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.ISO_8859_1);
+        assertThat(datos.substring(328 + 208, 328 + 247)).isEqualTo("000000000000020000040000000000000000080");
+        assertThat(datos.substring(328 + 286, 328 + 325)).isEqualTo("000000000000010000100000000000000000100");
+    }
+
+    // 读取实际下载的内容 | Comprueba el documento entregado por el controlador.
+    private String leerPdf_读取草稿(String id, String idioma) throws Exception {
+        byte[] pdf = mockMvc_模拟客户端.perform(get("/declaraciones/preparacion/303.pdf")
+                        .param("id", id).param("idioma", idioma)).andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf")).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("Content-Disposition", containsString("borrador.pdf")))
+                .andReturn().getResponse().getContentAsByteArray();
+        try (var doc = Loader.loadPDF(pdf)) {
+            assertThat(doc.getNumberOfPages()).isOne();
+            return new PDFTextStripper().getText(doc);
+        }
     }
 
     // 年末负数留抵、零抵扣与零结果 | Distingue saldo a compensar, deducción cero y resultado cero.
@@ -128,6 +181,8 @@ class TestFiscalEasy_系统集成测试 {
             String texto = mockMvc_模拟客户端.perform(post("/declaraciones/aeat").param("id", d.getId().toString())
                     .param("formato", "303").param("conforme", "si").param("nifED", "12345678Z"))
                     .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.ISO_8859_1);
+            assertThat(leerPdf_读取草稿(d.getId().toString(), "zh")).contains(porcentaje == 0 ? "差额为零" : "留抵下期")
+                    .contains(porcentaje == 0 ? "0,00" : "-21,00");
             assertThat(texto.charAt(328 + 12)).isEqualTo(porcentaje == 0 ? 'N' : 'C');
             assertThat(texto.substring(328 + 127, 328 + 130)).isEqualTo("200");
             assertThat(texto.substring(328 + 712, 328 + 729)).isEqualTo(porcentaje == 0 ? "0".repeat(17) : "00000000000010000");

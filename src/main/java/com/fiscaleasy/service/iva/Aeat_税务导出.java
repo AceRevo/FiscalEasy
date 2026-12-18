@@ -46,60 +46,82 @@ public final class Aeat_税务导出 {
         pagina_页.replace(posicion_位置 - 1, posicion_位置 + 16, signo_符号 + "0".repeat(ceros_补零) + cifras_数字);
     }
 
-    public static byte[] modelo303_生成申报文件(Preparacion_申报快照.Guardada_历史快照 copia_快照, String nifED_开发方税号) {
+    // 网页、PDF 和定长文件共用同一组栏位 | Una sola liquidación para la vista, el PDF y el fichero.
+    public record Modelo303(String nif, String nombre, int trimestre, Map<Integer, BigDecimal> casillas) {
+        BigDecimal valor(int casilla) { return casillas.getOrDefault(casilla, BigDecimal.ZERO); }
+    }
+
+    public static Modelo303 datos303_申报栏位(Preparacion_申报快照.Guardada_历史快照 copia_快照) {
+        if (!admite_支持申报(copia_快照)) {
+            throw new IllegalStateException("Se requiere un borrador vigente de 2026 en régimen general.");
+        }
         var d_草稿 = copia_快照.borrador();
         var datos_明细 = copia_快照.datos();
         String nombre_名称 = datos_明细.titular().strip().toUpperCase(Locale.ROOT);
         if (!nombre_名称.matches("[A-ZÁÉÍÓÚÜÑ0-9 .,'&/-]{1,80}") || !nombre_名称.matches(".*[A-ZÑ].*")) {
             throw new IllegalArgumentException("Revisa el nombre fiscal del titular (hasta 80 caracteres latinos).");
         }
-        String periodo_期间 = "2026" + d_草稿.getTrimestre() + "T";
+        Map<Integer, BigDecimal> importes_金额 = new HashMap<>();
+        for (var f_发票 : datos_明细.facturas()) {
+            if (Factura_发票.TIPO_EXPEDIDA_开具类型.equals(f_发票.tipo())) {
+                int base_栏位 = switch (f_发票.tasa().intValueExact()) {
+                    case 4 -> 1;
+                    case 10 -> 4;
+                    case 21 -> 7;
+                    default -> throw new IllegalArgumentException("Tipo de IVA no admitido.");
+                };
+                importes_金额.merge(base_栏位, f_发票.base(), BigDecimal::add);
+                importes_金额.merge(base_栏位 + 2, f_发票.cuota(), BigDecimal::add);
+            } else if (!f_发票.confirmada()) {
+                throw new IllegalStateException("Confirma la deducción de " + f_发票.numero());
+            } else if (f_发票.deducible().signum() > 0) {
+                // 第28栏只汇总可抵扣收票的完整税基 | Casilla 28, base íntegra si la cuota deducible es positiva.
+                importes_金额.merge(28, f_发票.base(), BigDecimal::add);
+            }
+        }
+        importes_金额.put(2, BigDecimal.valueOf(4));
+        importes_金额.put(5, BigDecimal.TEN);
+        importes_金额.put(8, BigDecimal.valueOf(21));
+        importes_金额.put(65, BigDecimal.valueOf(100));
+        importes_金额.put(27, d_草稿.getIvaDevengado());
+        importes_金额.put(29, d_草稿.getIvaDeducible());
+        importes_金额.put(45, d_草稿.getIvaDeducible());
+        // 普通境内业务，无其他调整 | Sin saldos previos ni ajustes, 100 % Estado.
+        for (int n : new int[]{46, 64, 66, 69, 71}) importes_金额.put(n, d_草稿.getResultado());
+        return new Modelo303(validarNif_校验税号(datos_明细.nif()), nombre_名称, d_草稿.getTrimestre(), Map.copyOf(importes_金额));
+    }
+
+    public static byte[] modelo303_生成申报文件(Preparacion_申报快照.Guardada_历史快照 copia_快照, String nifED_开发方税号) {
+        Modelo303 datos = datos303_申报栏位(copia_快照);
+        String periodo_期间 = "2026" + datos.trimestre() + "T";
         String etiqueta_标签 = "T3030" + periodo_期间 + "0000>";
         String cabecera_文件头 = "<" + etiqueta_标签 + "<AUX>" + " ".repeat(70) + "0100    "
                 + validarNif_校验税号(nifED_开发方税号) + " ".repeat(213) + "</AUX>";
 
         // 一般税制，缴款、留抵或零结果 | Régimen general. Ingreso, compensación o resultado cero.
-        BigDecimal saldo_差额 = d_草稿.getResultado();
+        BigDecimal saldo_差额 = datos.valor(71);
         String tipo_类型 = saldo_差额.signum() > 0 ? "I" : saldo_差额.signum() < 0 ? "C" : "N";
         // 109–130 仅一般税制、非 SII、须报 390 | Solo régimen general, sin SII, obligado al 390.
-        var p1_首页 = new StringBuilder("<T30301000> " + tipo_类型 + datos_明细.nif()
-                + "%-80s".formatted(nombre_名称) + periodo_期间 + "223222222         2"
-                + (d_草稿.getTrimestre() == 4 ? "200" : "000")
+        var p1_首页 = new StringBuilder("<T30301000> " + tipo_类型 + datos.nif()
+                + "%-80s".formatted(datos.nombre()) + periodo_期间 + "223222222         2"
+                + (datos.trimestre() == 4 ? "200" : "000")
                 + "0".repeat(905) + " ".repeat(534) + "</T30301000>");
         // 固定税率及附加税率 | Constantes de las casillas 02, 05, 08, 157, 169, 20 y 23.
-        p1_首页.replace(225, 230, "00400").replace(303, 308, "01000").replace(342, 347, "02100")
-                .replace(483, 488, "00175").replace(522, 527, "00050")
+        Map.of(2, 225, 5, 303, 8, 342).forEach((n, pos) ->
+                p1_首页.replace(pos, pos + 5, String.format(Locale.ROOT, "%05d", datos.valor(n).movePointRight(2).intValueExact())));
+        p1_首页.replace(483, 488, "00175").replace(522, 527, "00050")
                 .replace(600, 605, "00140").replace(639, 644, "00520");
 
-        Map<Integer, BigDecimal> importes_金额 = new HashMap<>();
-        for (var f_发票 : datos_明细.facturas()) {
-            if (Factura_发票.TIPO_EXPEDIDA_开具类型.equals(f_发票.tipo())) {
-                int base_位置 = switch (f_发票.tasa().intValueExact()) {
-                    case 4 -> 209;
-                    case 10 -> 287;
-                    case 21 -> 326;
-                    default -> throw new IllegalArgumentException("Tipo de IVA no admitido.");
-                };
-                importes_金额.merge(base_位置, f_发票.base(), BigDecimal::add);
-                importes_金额.merge(base_位置 + 22, f_发票.cuota(), BigDecimal::add);
-            } else if (!f_发票.confirmada()) {
-                throw new IllegalStateException("Confirma la deducción de " + f_发票.numero());
-            } else if (f_发票.deducible().signum() > 0) {
-                // 第28栏只汇总可抵扣收票的完整税基 | Casilla 28, base íntegra si la cuota deducible es positiva.
-                importes_金额.merge(713, f_发票.base(), BigDecimal::add);
-            }
-        }
-        importes_金额.forEach((pos_位置, valor_值) -> importe_填写金额(p1_首页, pos_位置, valor_值));
-        importe_填写金额(p1_首页, 696, d_草稿.getIvaDevengado()); // 27
-        importe_填写金额(p1_首页, 730, d_草稿.getIvaDeducible()); // 29
-        importe_填写金额(p1_首页, 1002, d_草稿.getIvaDeducible()); // 45
-        importe_填写金额(p1_首页, 1019, saldo_差额); // 46
+        // 栏号对应文件中的起始位置 | Casilla y primera posición en cada página del DR303.
+        Map.of(1, 209, 3, 231, 4, 287, 6, 309, 7, 326, 9, 348, 27, 696, 28, 713, 29, 730, 45, 1002)
+                .forEach((n, pos) -> importe_填写金额(p1_首页, pos, datos.valor(n)));
+        importe_填写金额(p1_首页, 1019, datos.valor(46));
 
-        // 国家税务局占比 100%，无前期结转 | 100 % Estado, sin saldos anteriores. Casillas 64, 65, 66, 69 y 71.
         var p3_结果页 = new StringBuilder("<T30303000>" + "0".repeat(413) + " ".repeat(16)
                 + "0".repeat(17) + " ".repeat(548) + "</T30303000>");
-        p3_结果页.replace(215, 220, "10000");
-        for (int pos_位置 : new int[]{199, 221, 340, 408}) importe_填写金额(p3_结果页, pos_位置, saldo_差额);
+        p3_结果页.replace(215, 220, datos.valor(65).movePointRight(2).toPlainString());
+        Map.of(64, 199, 66, 221, 69, 340, 71, 408)
+                .forEach((n, pos) -> importe_填写金额(p3_结果页, pos, datos.valor(n)));
         String did_银行页 = "<T303DID00>" + " ".repeat(182) + "0" + " ".repeat(617) + "</T303DID00>";
         return (cabecera_文件头 + p1_首页 + p3_结果页 + did_银行页 + "</" + etiqueta_标签)
                 .getBytes(StandardCharsets.ISO_8859_1);

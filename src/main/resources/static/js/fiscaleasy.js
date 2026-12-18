@@ -2,7 +2,7 @@
     // 1. Confirmación preventiva antes de eliminar registros (formularios POST)
     document.querySelectorAll('form[action*="/eliminar"]').forEach((form) => {
         form.addEventListener("submit", (event) => {
-            if (!window.confirm("¿Seguro que quieres eliminar este registro?")) {
+            if (!window.confirm(traducir("¿Seguro que quieres eliminar este registro?"))) {
                 event.preventDefault();
             }
         });
@@ -49,7 +49,7 @@
             const cuota = Math.round(centimos * iva / 100);
             outCuota.textContent = fmt(cuota / 100);
             outTotal.textContent = fmt((centimos + cuota) / 100);
-            outDeducible.textContent = esRecibida ? "Pendiente" : "\u2014";
+            outDeducible.textContent = esRecibida ? traducir("Pendiente") : "\u2014";
             if (confirmada && pctInput?.validity.valid) {
                 const porcentaje = Math.round(pctInput.valueAsNumber * 100);
                 outDeducible.textContent = fmt(Math.round(cuota * porcentaje / 10000) / 100);
@@ -61,6 +61,7 @@
             el.addEventListener("input", updateFacturaForm);
             el.addEventListener("change", updateFacturaForm);
         });
+        document.addEventListener("idioma", updateFacturaForm);
         updateFacturaForm();
     }
 
@@ -70,7 +71,7 @@
             const btn = form.querySelector('button[type="submit"]');
             if (btn) {
                 btn.disabled = true;
-                btn.textContent = "Procesando documento...";
+                btn.textContent = traducir("Procesando documento...");
             }
         });
     });

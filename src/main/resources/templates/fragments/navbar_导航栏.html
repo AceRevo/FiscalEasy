@@ -8,9 +8,14 @@
     <title th:text="|${titulo} · FiscalEasy|">FiscalEasy</title>
     <link rel="icon" th:href="@{/favicon.svg}">
     <link rel="stylesheet" th:href="@{/css/fiscaleasy.css}">
+    <script defer th:src="@{/js/idioma.js}"></script>
     <script defer th:src="@{/js/fiscaleasy.js}"></script>
 </head>
 <body>
+<div th:fragment="idioma" class="idiomas" role="group" aria-label="Idioma">
+    <button type="button" data-lang="es" aria-pressed="true" title="Español">ES</button>
+    <button type="button" data-lang="zh" aria-pressed="false" title="Español con notas en chino">ES + ZH</button>
+</div>
 <!--/* 标记当前栏目以便键盘和读屏用户定位 | Identifica la sección activa y permite saltar al contenido. */-->
 <div th:fragment="barra(activa)">
     <a class="skip-link" href="#principal">Ir al contenido</a>
@@ -24,7 +29,7 @@
                 <small>Modelo 303 · IVA</small>
             </span>
         </a>
-        <a class="mobile-quick-pill" th:href="@{/facturas/importar}">+ Importar</a>
+        <div th:replace="~{:: idioma}"></div>
     </header>
 
     <!-- Sidebar flotante escritorio -->
@@ -34,7 +39,7 @@
                 <span class="brand-mark" aria-hidden="true">F</span>
                 <span class="brand-text">
                     <span>FiscalEasy</span>
-                    <small class="brand-sub">Workspace fiscal</small>
+                    <small class="brand-sub">Área fiscal</small>
                 </span>
             </a>
         </div>
@@ -89,9 +94,7 @@
             </a>
         </nav>
 
-        <div class="workspace-nav-footer" aria-hidden="true">
-            <span class="nav-pill-status"><span class="nav-dot"></span> Sistemas operativos</span>
-        </div>
+        <div class="workspace-nav-footer" th:insert="~{:: idioma}"></div>
     </aside>
 
     <!-- Barra inferior flotante en móvil/tablet -->

@@ -119,10 +119,10 @@
                         <th scope="row">
                             <span th:text="|${d.trimestre}T · ${d.ejercicio}|"></span>
                             <small th:text="${d.fechaCreacion}"></small>
-                            <a class="mobile" th:if="${d.preparacion != null}"
-                                th:href="@{/declaraciones/preparacion(id=${d.id})}">Preparación</a>
+                            <a th:if="${d.preparacion != null}" th:href="@{/declaraciones/preparacion(id=${d.id})}"
+                                th:text="${d.ejercicio == 2026 ? 'Preparación · 303' : 'Preparación'}">Preparación</a>
                         </th>
-                        <td th:text="${d.contribuyente.nombre}"></td>
+                        <td translate="no" th:text="${d.contribuyente.nombre}"></td>
                         <td class="numeric" th:text="${d.ivaDevengado}"></td>
                         <td class="numeric" th:text="${d.ivaDeducible}"></td>
                         <td class="numeric total" th:text="${d.resultado}"></td>
@@ -132,8 +132,6 @@
                         </td>
                         <td>
                             <div class="actions">
-                                <a th:if="${d.preparacion != null}" th:href="@{/declaraciones/preparacion(id=${d.id})}"
-                                    class="button accent desktop" th:text="${d.ejercicio == 2026 ? 'Preparación · AEAT' : 'Preparación'}">Preparación</a>
                                 <form th:if="${d.estado == 'BORRADOR' and d.preparacion != null}"
                                       th:action="@{/declaraciones/revisar}" method="post">
                                     <button type="submit" class="button" name="id" th:value="${d.id}">Revisar</button>
