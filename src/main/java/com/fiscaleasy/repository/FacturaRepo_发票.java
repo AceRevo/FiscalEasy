@@ -7,33 +7,47 @@
 package com.fiscaleasy.repository;
 
 import com.fiscaleasy.model.Factura_发票;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
-// Spring Data 由 findBy 等方法名生成查询，保留属性拼写。 Spring | Data genera consultas a partir del nombre y sus propiedades.
 public interface FacturaRepo_发票 extends JpaRepository<Factura_发票, Long> {
-    // 按日期倒序列出发票 | Muestra primero las facturas más recientes.
-    List<Factura_发票> findAllByOrderByFechaDesc();
+    // 列表带出纳税人，不加载原件 | Una sola consulta para las facturas y sus titulares, sin los archivos.
+    @Query("""
+            select f from Factura f join fetch f.contribuyente
+            where (:id is null or f.contribuyente.id = :id)
+              and (:inicio is null or f.fecha between :inicio and :fin)
+            order by f.fecha desc
+            """)
+    List<Factura_发票> listar_筛选发票(Long id, LocalDate inicio, LocalDate fin);
 
-    // 按纳税人查发票，最近的在前 | Ordena las facturas del titular de la más reciente a la más antigua.
-    List<Factura_发票> findByContribuyenteIdOrderByFechaDesc(Long contribuyenteId);
+    // 季度计算和导出始终限定纳税人 | Los libros de un titular se ordenan de la más antigua a la más reciente.
+    @Query("""
+            select f from Factura f join fetch f.contribuyente
+            where f.contribuyente.id = :id and f.fecha between :inicio and :fin
+            order by f.fecha
+            """)
+    List<Factura_发票> periodo_按期间查询(Long id, LocalDate inicio, LocalDate fin);
 
-    // 按日期区间查全部纳税人的发票 | Filtra las facturas de cualquier titular por fechas.
-    List<Factura_发票> findByFechaBetweenOrderByFechaDesc(LocalDate inicio, LocalDate fin);
+    // 查重只读编号和供应商 | Para comparar emisores bastan el ID y el NIF del proveedor.
+    interface Identidad_发票标识 {
+        Long getId();
+        String getNifProveedor();
+    }
 
-    // 列出指定期间的发票，最近的在前 | Lista las facturas del periodo en orden descendente.
-    List<Factura_发票> findByContribuyenteIdAndFechaBetweenOrderByFechaDesc(
-            Long contribuyenteId, LocalDate inicio, LocalDate fin);
+    @Query("""
+            select f.id as id, f.nifProveedor as nifProveedor from Factura f
+            where f.contribuyente.id = :id and f.tipo = :tipo and upper(f.numero) = upper(:numero)
+            """)
+    List<Identidad_发票标识> buscarCoincidencias_按票号查重(Long id, String tipo, String numero);
 
-    // 按日期正序生成期间明细 | Recupera el detalle del periodo por orden cronológico.
-    List<Factura_发票> findByContribuyenteIdAndFechaBetweenOrderByFechaAsc(
-            Long contribuyenteId, LocalDate inicio, LocalDate fin);
-
-    // 忽略票号大小写匹配同类发票 | Busca coincidencias de tipo y número sin distinguir mayúsculas.
-    List<Factura_发票> findByContribuyenteIdAndTipoAndNumeroIgnoreCase(
-            Long contribuyenteId, String tipo, String numero);
+    // 仅在查看来源时加载文件内容 | Carga el original solo al consultar la procedencia.
+    @EntityGraph(attributePaths = {"contribuyente", "documento"})
+    Optional<Factura_发票> findWithDocumentoById(Long id);
 }

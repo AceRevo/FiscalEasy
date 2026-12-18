@@ -183,7 +183,7 @@ public class Importacion_发票导入 {
     // 校验供应商税号 | Añade el error fiscal a la fila sin perder los demás avisos.
     static String validarNif_校验供应商税号(String tipo_类型, String identificador_标识, List<String> errores_错误列表) {
         try {
-            return Factura_发票.normalizarProveedor_统一供应商税号(tipo_类型, identificador_标识);
+            return Contribuyentes_纳税人服务.validarProveedor_校验供应商(tipo_类型, identificador_标识);
         } catch (IllegalArgumentException ex_异常) {
             errores_错误列表.add(ex_异常.getMessage());
             return null;

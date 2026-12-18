@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -61,8 +62,7 @@ public class Declaraciones_申报服务 {
 
     // 按纳税人查询 | Limita los resultados al titular elegido.
     public List<Declaracion_申报草稿> obtenerPorContribuyente_按纳税人查询(Long contribuyenteId_纳税人编号) {
-        return borradoresRepo_申报仓库.findByContribuyenteIdOrderByEjercicioDescTrimestreDesc(
-                contribuyenteId_纳税人编号);
+        return borradoresRepo_申报仓库.historial_查询历史(contribuyenteId_纳税人编号);
     }
 
     // 按编号查询 | Devuelve un valor opcional cuando el identificador puede no existir.
@@ -234,7 +234,7 @@ public class Declaraciones_申报服务 {
     // 查找草稿 | Informa si la declaración solicitada ya no existe.
     private Declaracion_申报草稿 buscarBorrador_查找草稿(Long id_编号) {
         return borradoresRepo_申报仓库.findById(id_编号)
-                .orElseThrow(() -> new IllegalArgumentException("Borrador no encontrado."));
+                .orElseThrow(() -> new NoSuchElementException("Borrador no encontrado."));
     }
 
     /*

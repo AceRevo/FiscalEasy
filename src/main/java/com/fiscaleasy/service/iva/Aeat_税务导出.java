@@ -30,10 +30,27 @@ import static com.fiscaleasy.service.Contribuyentes_纳税人服务.validarNif_�
 public final class Aeat_税务导出 {
     private Aeat_税务导出() {}
 
+    public static final int EJERCICIO_年度 = 2026;
+    private static final String REQUISITO_适用条件 =
+            "Se requiere un borrador vigente de " + EJERCICIO_年度 + " en régimen general.";
+
+    // DR303 2026 v1.01，页内起始位置从 1 算起 | Posiciones desde 1 dentro de cada página.
+    private static final int ANCHO_IMPORTE_金额宽度 = 17, ANCHO_TIPO_比例宽度 = 5;
+    // 第 1 页 | Liquidación del régimen general.
+    private static final int BASE_4 = 209, TIPO_4 = 226, CUOTA_4 = 231;
+    private static final int BASE_10 = 287, TIPO_10 = 304, CUOTA_10 = 309;
+    private static final int BASE_21 = 326, TIPO_21 = 343, CUOTA_21 = 348;
+    private static final int RECARGO_157 = 484, RECARGO_169 = 523, RECARGO_20 = 601, RECARGO_23 = 640;
+    private static final int IVA_DEVENGADO_27 = 696, BASE_COMPRAS_28 = 713, CUOTA_COMPRAS_29 = 730;
+    private static final int IVA_DEDUCIBLE_45 = 1002, RESULTADO_REGIMEN_46 = 1019;
+    // 第 3 页 | Resultado y atribución al Estado.
+    private static final int SUMA_64 = 199, PORCENTAJE_ESTADO_65 = 216, CUOTA_ESTADO_66 = 221;
+    private static final int RESULTADO_69 = 340, LIQUIDACION_71 = 408;
+
     // 页面和下载共用适用范围 | La pantalla y la descarga admiten el mismo perfil.
     public static boolean admite_支持申报(Preparacion_申报快照.Guardada_历史快照 copia_快照) {
         var d_草稿 = copia_快照.borrador();
-        return !copia_快照.desactualizada() && d_草稿.getEjercicio() == 2026 && Contribuyente_纳税人.REGIMEN_GENERAL_一般税制
+        return !copia_快照.desactualizada() && d_草稿.getEjercicio() == EJERCICIO_年度 && Contribuyente_纳税人.REGIMEN_GENERAL_一般税制
                 .equalsIgnoreCase(d_草稿.getContribuyente().getRegimenFiscal().trim());
     }
 
@@ -41,9 +58,17 @@ public final class Aeat_税务导出 {
     private static void importe_填写金额(StringBuilder pagina_页, int posicion_位置, BigDecimal valor_金额) {
         String cifras_数字 = valor_金额.abs().movePointRight(2).toBigIntegerExact().toString();
         String signo_符号 = valor_金额.signum() < 0 ? "N" : "";
-        int ceros_补零 = 17 - signo_符号.length() - cifras_数字.length();
+        int ceros_补零 = ANCHO_IMPORTE_金额宽度 - signo_符号.length() - cifras_数字.length();
         if (ceros_补零 < 0) throw new IllegalArgumentException("Importe fuera de rango para el 303.");
-        pagina_页.replace(posicion_位置 - 1, posicion_位置 + 16, signo_符号 + "0".repeat(ceros_补零) + cifras_数字);
+        int inicio = posicion_位置 - 1;
+        pagina_页.replace(inicio, inicio + ANCHO_IMPORTE_金额宽度, signo_符号 + "0".repeat(ceros_补零) + cifras_数字);
+    }
+
+    // 百分比使用两位隐含小数 | El tipo se expresa en centésimas de punto porcentual.
+    private static void tipo_填写比例(StringBuilder pagina, int posicion, BigDecimal porcentaje) {
+        int inicio = posicion - 1;
+        String cifras = porcentaje.movePointRight(2).toBigIntegerExact().toString();
+        pagina.replace(inicio, inicio + ANCHO_TIPO_比例宽度, "0".repeat(ANCHO_TIPO_比例宽度 - cifras.length()) + cifras);
     }
 
     // 网页、PDF 和定长文件共用同一组栏位 | Una sola liquidación para la vista, el PDF y el fichero.
@@ -51,10 +76,12 @@ public final class Aeat_税务导出 {
         BigDecimal valor(int casilla) { return casillas.getOrDefault(casilla, BigDecimal.ZERO); }
     }
 
+    public static void exigirVigente_检查适用条件(Preparacion_申报快照.Guardada_历史快照 copia_快照) {
+        if (!admite_支持申报(copia_快照)) throw new IllegalStateException(REQUISITO_适用条件);
+    }
+
     public static Modelo303 datos303_申报栏位(Preparacion_申报快照.Guardada_历史快照 copia_快照) {
-        if (!admite_支持申报(copia_快照)) {
-            throw new IllegalStateException("Se requiere un borrador vigente de 2026 en régimen general.");
-        }
+        exigirVigente_检查适用条件(copia_快照);
         var d_草稿 = copia_快照.borrador();
         var datos_明细 = copia_快照.datos();
         String nombre_名称 = datos_明细.titular().strip().toUpperCase(Locale.ROOT);
@@ -93,7 +120,7 @@ public final class Aeat_税务导出 {
 
     public static byte[] modelo303_生成申报文件(Preparacion_申报快照.Guardada_历史快照 copia_快照, String nifED_开发方税号) {
         Modelo303 datos = datos303_申报栏位(copia_快照);
-        String periodo_期间 = "2026" + datos.trimestre() + "T";
+        String periodo_期间 = Integer.toString(EJERCICIO_年度) + datos.trimestre() + "T";
         String etiqueta_标签 = "T3030" + periodo_期间 + "0000>";
         String cabecera_文件头 = "<" + etiqueta_标签 + "<AUX>" + " ".repeat(70) + "0100    "
                 + validarNif_校验税号(nifED_开发方税号) + " ".repeat(213) + "</AUX>";
@@ -106,21 +133,23 @@ public final class Aeat_税务导出 {
                 + "%-80s".formatted(datos.nombre()) + periodo_期间 + "223222222         2"
                 + (datos.trimestre() == 4 ? "200" : "000")
                 + "0".repeat(905) + " ".repeat(534) + "</T30301000>");
-        // 固定税率及附加税率 | Constantes de las casillas 02, 05, 08, 157, 169, 20 y 23.
-        Map.of(2, 225, 5, 303, 8, 342).forEach((n, pos) ->
-                p1_首页.replace(pos, pos + 5, String.format(Locale.ROOT, "%05d", datos.valor(n).movePointRight(2).intValueExact())));
-        p1_首页.replace(483, 488, "00175").replace(522, 527, "00050")
-                .replace(600, 605, "00140").replace(639, 644, "00520");
+        tipo_填写比例(p1_首页, TIPO_4, datos.valor(2));
+        tipo_填写比例(p1_首页, TIPO_10, datos.valor(5));
+        tipo_填写比例(p1_首页, TIPO_21, datos.valor(8));
+        tipo_填写比例(p1_首页, RECARGO_157, new BigDecimal("1.75"));
+        tipo_填写比例(p1_首页, RECARGO_169, new BigDecimal("0.50"));
+        tipo_填写比例(p1_首页, RECARGO_20, new BigDecimal("1.40"));
+        tipo_填写比例(p1_首页, RECARGO_23, new BigDecimal("5.20"));
 
-        // 栏号对应文件中的起始位置 | Casilla y primera posición en cada página del DR303.
-        Map.of(1, 209, 3, 231, 4, 287, 6, 309, 7, 326, 9, 348, 27, 696, 28, 713, 29, 730, 45, 1002)
+        Map.of(1, BASE_4, 3, CUOTA_4, 4, BASE_10, 6, CUOTA_10, 7, BASE_21, 9, CUOTA_21,
+                27, IVA_DEVENGADO_27, 28, BASE_COMPRAS_28, 29, CUOTA_COMPRAS_29, 45, IVA_DEDUCIBLE_45)
                 .forEach((n, pos) -> importe_填写金额(p1_首页, pos, datos.valor(n)));
-        importe_填写金额(p1_首页, 1019, datos.valor(46));
+        importe_填写金额(p1_首页, RESULTADO_REGIMEN_46, datos.valor(46));
 
         var p3_结果页 = new StringBuilder("<T30303000>" + "0".repeat(413) + " ".repeat(16)
                 + "0".repeat(17) + " ".repeat(548) + "</T30303000>");
-        p3_结果页.replace(215, 220, datos.valor(65).movePointRight(2).toPlainString());
-        Map.of(64, 199, 66, 221, 69, 340, 71, 408)
+        tipo_填写比例(p3_结果页, PORCENTAJE_ESTADO_65, datos.valor(65));
+        Map.of(64, SUMA_64, 66, CUOTA_ESTADO_66, 69, RESULTADO_69, 71, LIQUIDACION_71)
                 .forEach((n, pos) -> importe_填写金额(p3_结果页, pos, datos.valor(n)));
         String did_银行页 = "<T303DID00>" + " ".repeat(182) + "0" + " ".repeat(617) + "</T303DID00>";
         return (cabecera_文件头 + p1_首页 + p3_结果页 + did_银行页 + "</" + etiqueta_标签)
@@ -132,7 +161,7 @@ public final class Aeat_税务导出 {
         if (f_发票.esExpedida_是否为销票()) return f_发票.getFecha();
         try {
             LocalDate fecha_日期 = LocalDate.parse(campos_表单.getOrDefault("fecha_" + f_发票.getId(), ""));
-            if (!fecha_日期.isBefore(f_发票.getFecha()) && fecha_日期.getYear() == 2026
+            if (!fecha_日期.isBefore(f_发票.getFecha()) && fecha_日期.getYear() == EJERCICIO_年度
                     && Periodo_纳税期间.trimestreDe_计算所属季度(fecha_日期)
                     == Periodo_纳税期间.trimestreDe_计算所属季度(f_发票.getFecha())) return fecha_日期;
         } catch (DateTimeParseException ex_异常) {
@@ -160,7 +189,7 @@ public final class Aeat_税务导出 {
         var orden_顺序 = new ArrayList<>(facturas_发票列表);
         orden_顺序.sort(Comparator.comparing((Factura_发票 f) -> recepcion_收票日(f, campos_表单))
                 .thenComparing(Factura_发票::getId));
-        try (var plantilla_模板 = new ClassPathResource("datos/LibrosIVA-2026.xlsx").getInputStream();
+        try (var plantilla_模板 = new ClassPathResource("datos/LibrosIVA-" + EJERCICIO_年度 + ".xlsx").getInputStream();
              var libro_工作簿 = new XSSFWorkbook(plantilla_模板);
              var salida_输出 = new ByteArrayOutputStream()) {
             int recibidas_收票数 = 0;
@@ -174,7 +203,7 @@ public final class Aeat_税务导出 {
                         : campos_表单.get("nif_" + f_发票.getId()));
                 var hoja_表 = libro_工作簿.getSheet(venta_销票 ? "EXPEDIDAS" : "RECIBIDAS");
                 var fila_行 = hoja_表.createRow(hoja_表.getLastRowNum() + 1);
-                escribir_按列填写(fila_行, "A", 2026, Periodo_纳税期间.trimestreDe_计算所属季度(f_发票.getFecha()) + "T",
+                escribir_按列填写(fila_行, "A", EJERCICIO_年度, Periodo_纳税期间.trimestreDe_计算所属季度(f_发票.getFecha()) + "T",
                         "A", iae_活动.substring(1, 3), iae_活动.substring(3), "F1");
                 escribir_按列填写(fila_行, "I", f_发票.getFecha());
                 if (venta_销票) {

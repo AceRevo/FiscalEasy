@@ -62,14 +62,25 @@ class TestImportacionFacturas_表格导入测试 {
     @Autowired private Facturas_发票服务 facturas_发票服务;
     @Autowired private Declaraciones_申报服务 declaraciones_申报服务;
 
+    // 校验位错误时不能取得确认码 | No autoriza la importación de un NIF español inválido.
+    @Test
+    void proveedor_拦截错误校验位() throws Exception {
+        Long titular = titular_创建测试纳税人();
+        previsualizar_请求表格预览(titular, new MockHttpSession(), xlsx_生成表格样例(
+                new Object[]{"RECIBIDA", "R-1", "2026-03-31", "Proveedor", 100, 21, null, "ES-B12345675"}))
+                .andExpect(model().attributeDoesNotExist("token"))
+                .andExpect(content().string(containsString("carácter de control")));
+        assertThat(facturas_发票服务.obtenerPorContribuyente_按纳税人查询(titular)).isEmpty();
+    }
+
     // 区分供应商并溯源 | Conserva el original y permite números iguales de distintos emisores.
     @Test
     void origenYProveedor_区分供应商并溯源() throws Exception {
         Long titular_纳税人编号 = titular_创建测试纳税人();
         MockHttpSession sesion_会话 = new MockHttpSession();
         byte[] archivo_文件 = xlsx_生成表格样例(
-                new Object[]{"RECIBIDA", "SERIE-01", "2026-03-31", "Proveedor Uno", 100, 21, null, "ES-B11111111"},
-                new Object[]{"RECIBIDA", "SERIE-01", "2026-03-30", "Proveedor Dos", 50, 21, null, "ESB22222222"});
+                new Object[]{"RECIBIDA", "SERIE-01", "2026-03-31", "Proveedor Uno", 100, 21, null, "ES-B11111119"},
+                new Object[]{"RECIBIDA", "SERIE-01", "2026-03-30", "Proveedor Dos", 50, 21, null, "ESB22222228"});
         String confirmacion_确认结果 = token_读取确认码(previsualizar_请求表格预览(titular_纳税人编号,
                 sesion_会话, archivo_文件)
                 .andExpect(model().attributeExists("token")).andReturn());
@@ -87,8 +98,12 @@ class TestImportacionFacturas_表格导入测试 {
                 .andExpect(content().string(containsString("Facturas · fila 2")));
         mvc_模拟客户端.perform(get("/facturas/original").param("id", primera_第一项.getId().toString()))
                 .andExpect(status().isOk()).andExpect(content().bytes(archivo_文件));
+        mvc_模拟客户端.perform(get("/facturas/documento").param("id", primera_第一项.getDocumento().getId().toString()))
+                .andExpect(status().isOk()).andExpect(content().bytes(archivo_文件))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"));
         previsualizar_请求表格预览(titular_纳税人编号, sesion_会话, xlsx_生成表格样例(
-                new Object[]{"RECIBIDA", "serie-01", "2026-03-31", "Otro nombre", 100, 21, null, "b11111111"}))
+                new Object[]{"RECIBIDA", "serie-01", "2026-03-31", "Otro nombre", 100, 21, null, "b11111119"}))
                 .andExpect(model().attributeDoesNotExist("token"))
                 .andExpect(content().string(containsString("Ya existe en FiscalEasy")));
     }

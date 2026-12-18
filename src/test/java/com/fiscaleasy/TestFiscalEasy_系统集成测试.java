@@ -14,9 +14,11 @@ import com.fiscaleasy.service.Declaraciones_申报服务;
 import com.fiscaleasy.service.Facturas_发票服务;
 import com.fiscaleasy.service.excel.Exportar_表格导出;
 import com.fiscaleasy.service.iva.ResumenIva_税率汇总;
+import jakarta.persistence.EntityManager;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -65,6 +67,65 @@ class TestFiscalEasy_系统集成测试 {
     @Autowired
     private Exportar_表格导出 excel_表格导出;
 
+    @Autowired private EntityManager em;
+
+    // 覆盖 DNI、三种 NIE 前缀和机构的两种校验位 | Control de personas y entidades.
+    @Test
+    void nif_检查税号校验字符() throws Exception {
+        for (String nif : List.of("12345678Z", "X1234567L", "Y1234567X", "Z1234567R",
+                "B12345674", "P1234567D", "Q0000000J", "W1234567D")) {
+            assertThat(Contribuyentes_纳税人服务.validarNif_校验税号(" " + nif.toLowerCase(java.util.Locale.ROOT)))
+                    .isEqualTo(nif);
+        }
+        for (String nif : List.of("12345678A", "X1234567A", "Y1234567L", "Z1234567X",
+                "B12345675", "B1234567D", "P12345674", "Q0000000A")) {
+            assertThatThrownBy(() -> Contribuyentes_纳税人服务.validarNif_校验税号(nif))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("control");
+        }
+        assertThat(Contribuyentes_纳税人服务.validarProveedor_校验供应商("RECIBIDA", "DE-123456789"))
+                .isEqualTo("DE123456789");
+        mockMvc_模拟客户端.perform(post("/contribuyentes/guardar").param("nif", "12345678A")
+                        .param("nombre", "Prueba").param("actividad", "Venta"))
+                .andExpect(redirectedUrl("/contribuyentes")).andExpect(flash().attribute("error", containsString("control")));
+        assertThat(contribuyentes_纳税人服务.obtenerTodos_查询全部()).isEmpty();
+    }
+
+    // 每次清空一级缓存再访问纳税人姓名 | Verifica cada filtro sin aprovechar la caché de JPA.
+    @Test
+    void listado_每种筛选只查询一次() {
+        var a = nuevoTitular_创建测试纳税人();
+        var b = contribuyentes_纳税人服务.guardar_保存纳税人(new Contribuyente_纳税人("B12345674", "Empresa", "Venta", null));
+        guardarExpedida_保存测试销票(a, "A1", LocalDate.of(2026, 2, 1));
+        guardarExpedida_保存测试销票(b, "B1", LocalDate.of(2026, 2, 2));
+        em.flush();
+        var stats = em.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+        boolean anterior = stats.isStatisticsEnabled();
+        stats.setStatisticsEnabled(true);
+        try {
+            for (Long id : new Long[]{null, a.getId()}) {
+                for (Integer ejercicio : new Integer[]{null, 2026}) {
+                    em.clear();
+                    long antes = stats.getPrepareStatementCount();
+                    var filas = facturas_发票服务.filtrar_按条件筛选(id, ejercicio, ejercicio == null ? null : 1);
+                    assertThat(filas).hasSize(id == null ? 2 : 1)
+                            .allSatisfy(f -> assertThat(f.getContribuyente().getNombre()).isNotBlank());
+                    assertThat(stats.getPrepareStatementCount() - antes).isOne();
+                }
+            }
+        } finally {
+            stats.setStatisticsEnabled(anterior);
+        }
+    }
+
+    @Test
+    void descargas_缺失文件返回404() throws Exception {
+        for (String ruta : List.of("/facturas/documento", "/facturas/original", "/facturas/origen",
+                "/declaraciones/preparacion", "/declaraciones/preparacion/xlsx", "/declaraciones/preparacion/303.pdf")) {
+            mockMvc_模拟客户端.perform(get(ruta).param("id", "-1"))
+                    .andExpect(status().isNotFound()).andExpect(header().doesNotExist("Content-Disposition"));
+        }
+    }
+
     // 核对官方字段位置及累计范围 | Comprueba posiciones del 303, columnas del libro y vigencia.
     @Test
     void aeat_核对季度与年内累计() throws Exception {
@@ -77,7 +138,13 @@ class TestFiscalEasy_系统集成测试 {
         String id = declaraciones_申报服务.calcularYGuardar_计算并保存(c.getId(), 2026, 2).getId().toString();
         var modelo = post("/declaraciones/aeat").param("id", id).param("formato", "303").param("nifED", "12345678Z");
         mockMvc_模拟客户端.perform(modelo).andExpect(status().isBadRequest());
+        mockMvc_模拟客户端.perform(post("/declaraciones/aeat").param("id", id).param("formato", "303")
+                        .param("nifED", "12345678A").param("conforme", "si"))
+                .andExpect(status().isBadRequest()).andExpect(content().string(containsString("control")))
+                .andExpect(header().doesNotExist("Content-Disposition"));
         byte[] bytes = mockMvc_模拟客户端.perform(modelo.param("conforme", "si")).andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Content-Disposition", containsString("202623456789D_2T.303")))
                 .andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse().getContentAsByteArray();
         String fichero = new String(bytes, StandardCharsets.ISO_8859_1);
         assertThat(fichero).hasSize(3767).startsWith("<T303020262T0000><AUX>").endsWith("</T303020262T0000>");
@@ -85,7 +152,17 @@ class TestFiscalEasy_系统集成测试 {
         assertThat(p1).startsWith("<T30301000> I23456789D").endsWith("</T30301000>");
         assertThat(p1.substring(325, 364)).isEqualTo("000000000000100000210000000000000002100");
         assertThat(p1.substring(712, 746)).isEqualTo("0000000000000250000000000000000263");
-        assertThat(fichero.substring(1909 + 407, 1909 + 424)).isEqualTo("00000000000001837");
+        assertThat(p1.substring(483, 488)).isEqualTo("00175");
+        assertThat(p1.substring(522, 527)).isEqualTo("00050");
+        assertThat(p1.substring(600, 605)).isEqualTo("00140");
+        assertThat(p1.substring(639, 644)).isEqualTo("00520");
+        assertThat(p1.substring(695, 712)).isEqualTo("00000000000002100");
+        assertThat(p1.substring(1001, 1035)).isEqualTo("0000000000000026300000000000001837");
+        String p3 = fichero.substring(1909);
+        assertThat(p3.substring(215, 220)).isEqualTo("10000");
+        for (int inicio : List.of(198, 220, 339, 407)) {
+            assertThat(p3.substring(inicio, inicio + 17)).isEqualTo("00000000000001837");
+        }
 
         mockMvc_模拟客户端.perform(get("/declaraciones/preparacion").param("id", id))
                 .andExpect(content().string(containsString("303.png?id=" + id)))
@@ -161,6 +238,7 @@ class TestFiscalEasy_系统集成测试 {
         byte[] pdf = mockMvc_模拟客户端.perform(get("/declaraciones/preparacion/303.pdf")
                         .param("id", id).param("idioma", idioma)).andExpect(status().isOk())
                 .andExpect(content().contentType("application/pdf")).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("Content-Disposition", containsString("borrador.pdf")))
                 .andReturn().getResponse().getContentAsByteArray();
         try (var doc = Loader.loadPDF(pdf)) {
@@ -457,7 +535,7 @@ class TestFiscalEasy_系统集成测试 {
                 .isInstanceOf(IllegalArgumentException.class);
 
         Contribuyente_纳税人 titular_纳税人 = contribuyentes_纳税人服务.guardar_保存纳税人(
-                new Contribuyente_纳税人("B99887766", "Empresa Test S.L.", "Consultoría", " ", "test@empresa.es"));
+                new Contribuyente_纳税人("B99887762", "Empresa Test S.L.", "Consultoría", " ", "test@empresa.es"));
         assertThat(titular_纳税人.getRegimenFiscal()).isEqualTo(Contribuyente_纳税人.REGIMEN_GENERAL_一般税制);
 
         titular_纳税人.setActividad("Consultoría IT");
@@ -466,7 +544,7 @@ class TestFiscalEasy_系统集成测试 {
                 .get().extracting(Contribuyente_纳税人::getActividad).isEqualTo("Consultoría IT");
 
         assertThatThrownBy(() -> contribuyentes_纳税人服务.guardar_保存纳税人(
-                new Contribuyente_纳税人("b99887766", "Duplicada", "Otra", null)))
+                new Contribuyente_纳税人("b99887762", "Duplicada", "Otra", null)))
                 .isInstanceOf(IllegalArgumentException.class);
 
         // 2. 检查发票的错误输入 | 2. Validaciones de factura.

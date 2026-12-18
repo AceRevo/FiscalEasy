@@ -111,12 +111,16 @@ Jackson 把 JSON 读成六个字段的 Java 对象，叫反序列化。服务创
 | 在哪里看 | 用户点下 Guardar Factura 后发生了什么 |
 |---|---|
 | [网页模板](src/main/resources/templates/facturas_发票.html) | Thymeleaf 把数据渲染成 HTML。浏览器将表单 POST 到 `/facturas/guardar`。JavaScript 提供即时预览。 |
-| [控制器 Controller](src/main/java/com/fiscaleasy/controller/FacturasWeb_发票.java) | `@RequestParam` 接收表单字段，查找纳税人，创建发票对象，交给服务处理。保存后重定向到列表页。 |
-| [业务层 Service](src/main/java/com/fiscaleasy/service/Facturas_发票服务.java) | `guardar_保存发票` 在事务中锁定纳税人，校验发票、重新计算金额、排查重复，最后调用 `save`。 |
+| [控制器 Controller](src/main/java/com/fiscaleasy/controller/FacturasWeb_发票.java) | `@RequestParam` 接收表单字段，把纳税人编号和发票对象一起交给服务。保存后重定向到列表页。 |
+| [业务层 Service](src/main/java/com/fiscaleasy/service/Facturas_发票服务.java) | `guardar_保存发票` 在事务中查找并锁定纳税人，校验发票、重新计算金额、排查重复，最后调用 `save`。 |
 | [仓库 Repository](src/main/java/com/fiscaleasy/repository/FacturaRepo_发票.java) | Spring Data JPA 提供保存和查询方法。Hibernate 把实体的变化转换成数据库操作。 |
 | [数据库表](sql/fiscaleasy.sql) | 平时用 MariaDB 持久保存。演示用 H2 内存库，同一套 Java 代码可以在独立的数据上运行。 |
 
 网页采用 MVC。模型承载数据，视图负责显示，控制器协调请求。`@Controller` 常返回模板名或重定向地址，`@RestController` 直接返回数据。**两条路径都在服务端校验金额。**
+
+如果老师问为什么发票多了也不用逐张查询纳税人，可以打开 `FacturaRepo` 的 `listar_筛选发票`。`join fetch` 让数据库一次取回发票及其纳税人。整页另查一次纳税人名单供下拉框使用，原件只在查看来源或下载时读取。
+
+[下载控制器](src/main/java/com/fiscaleasy/controller/DescargasWeb_下载.java)统一处理文件名、格式和缓存。[网页异常处理](src/main/java/com/fiscaleasy/controller/ErroresWeb_网页异常.java)用 `@ControllerAdvice` 处理错误。下载时，无效税号返回 400，找不到原件返回 404，草稿过期返回 409。表单提交失败时把提示带回页面，发票 API 保留 JSON 错误响应。
 
 ### A02　为什么把输入、结果和实体分开
 
@@ -156,7 +160,7 @@ Jackson 把 JSON 读成六个字段的 Java 对象，叫反序列化。服务创
 
 [导入服务](src/main/java/com/fiscaleasy/service/importar/Importacion_发票导入.java)检查文件内及库内的重复项。对同一纳税人，开票按票号查重，忽略大小写。同号收票要同时保留，必须有两个不同的供应商税号。
 
-预览暂存在当前会话。用户确认后，服务器核对确认码，在事务中锁定纳税人，再次查重并保存发票和原件。即使两人同时操作，也能防止重复入账。中途出错会回滚，避免只保存半批。
+[导入会话](src/main/java/com/fiscaleasy/service/importar/SesionImportacion_导入会话.java)用 `@SessionScope` 隔离不同浏览器的预览。用户确认后，服务器核对确认码，在事务中锁定纳税人，再次查重并保存发票和原件。即使两人同时操作，也能防止重复入账。中途出错会回滚，避免只保存半批。
 
 **第二次确认的是抵扣比例。** 发票识别正确，也不能据此推断支出能抵扣多少。[申报服务](src/main/java/com/fiscaleasy/service/Declaraciones_申报服务.java)遇到未确认收票会将待处理的票号交给页面，空季度也不生成草稿。手工票缺原件则列入核对提示，仍可参与内部计算。
 
@@ -205,6 +209,6 @@ AULA-01 合计 121.00。**接口自带的 AULA-02 是另一张收票**，税基 
 
 照第 2 节演示未确认、确认 50%、得到 18.37，再只改票号并重开旧草稿。指给老师看，原票号仍保存在快照中。结束时在第一个窗口按 `Ctrl+C`。
 
-**自测**　关掉讲稿，能否从 `@RequestBody` 讲到 JSON 响应，从网页保存讲到 `save`，再说出 400 和 409 的区别？本次分别在 H2 和隔离 MariaDB 上跑完了 [35 项测试](src/test/java/com/fiscaleasy/)，包括三项本机 OCR 测试，全部通过。
+**自测**　关掉讲稿，能否从 `@RequestBody` 讲到 JSON 响应，从网页保存讲到 `save`，再说出 400 和 409 的区别？[自动化测试](src/test/java/com/fiscaleasy/)还会核对税号校验字符、列表查询次数、缺失原件和 303 文件栏位。
 
-依据为 2026 年 12 月 11 日、14 日的课堂记录和 [FiscalEasy 1.0.0 源码](https://github.com/muomuomuoyu/FiscalEasy/tree/44cfbddd288497f55abf0a054dae6c46329c98c0)。核对日期为 2026 年 12 月 18 日。
+依据为 2026 年 12 月 11 日、14 日的课堂记录和 [本项目源码](src/main/java/com/fiscaleasy/)。核对日期为 2026 年 12 月 18 日。

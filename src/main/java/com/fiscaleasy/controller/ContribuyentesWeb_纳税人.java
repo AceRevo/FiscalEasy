@@ -19,7 +19,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class ContribuyentesWeb_纳税人 {
 
     private static final String REDIRECT_CONTRIBUYENTES_名单跳转 = "redirect:/contribuyentes";
-    private static final String ATTR_MENSAJE_提示属性 = "mensaje";
 
     private final Contribuyentes_纳税人服务 contribuyentes_纳税人服务;
 
@@ -62,7 +61,7 @@ public class ContribuyentesWeb_纳税人 {
                     defaultValue = Contribuyente_纳税人.REGIMEN_GENERAL_一般税制) String regimenFiscal_税制,
             @RequestParam(name = "email", required = false) String email_邮箱,
             RedirectAttributes flash_跳转消息) {
-        try {
+        ErroresWeb_网页异常.ejecutar_处理提交(flash_跳转消息, "Contribuyente guardado correctamente.", () -> {
             Contribuyente_纳税人 contribuyente_纳税人 = id_编号 != null
                     ? contribuyentes_纳税人服务.exigir_查找纳税人(id_编号)
                     : new Contribuyente_纳税人();
@@ -73,18 +72,15 @@ public class ContribuyentesWeb_纳税人 {
             contribuyente_纳税人.setEmail(email_邮箱);
 
             contribuyentes_纳税人服务.guardar_保存纳税人(contribuyente_纳税人);
-            flash_跳转消息.addFlashAttribute(ATTR_MENSAJE_提示属性, "Contribuyente guardado correctamente.");
-        } catch (IllegalArgumentException ex_异常) {
-            flash_跳转消息.addFlashAttribute("error", ex_异常.getMessage());
-        }
+        });
         return REDIRECT_CONTRIBUYENTES_名单跳转;
     }
 
     // 删除纳税人 | Solicita la baja mediante POST y vuelve al listado.
     @PostMapping("/contribuyentes/eliminar")
     public String eliminarContribuyente_删除纳税人(@RequestParam("id") Long id_编号, RedirectAttributes flash_跳转消息) {
-        contribuyentes_纳税人服务.eliminar_删除记录(id_编号);
-        flash_跳转消息.addFlashAttribute(ATTR_MENSAJE_提示属性, "Contribuyente eliminado.");
+        ErroresWeb_网页异常.ejecutar_处理提交(flash_跳转消息, "Contribuyente eliminado.",
+                () -> contribuyentes_纳税人服务.eliminar_删除记录(id_编号));
         return REDIRECT_CONTRIBUYENTES_名单跳转;
     }
 }

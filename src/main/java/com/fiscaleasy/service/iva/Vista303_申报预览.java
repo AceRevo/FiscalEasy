@@ -60,7 +60,7 @@ public final class Vista303_申报预览 {
         seccion(99, 107, t("Identificación (1)", "纳税人信息"));
         caja(297, 100, 110, 20, CLARO);
         texto(306, 114, 94, 9, t("Devengo (2)", "申报期间"));
-        texto(417, 114, 144, 10, t("Ejercicio", "年度") + " 2026     " + t("Período", "季度") + "  " + datos.trimestre() + "T");
+        texto(417, 114, 144, 10, t("Ejercicio", "年度") + " " + Aeat_税务导出.EJERCICIO_年度 + "     " + t("Período", "季度") + "  " + datos.trimestre() + "T");
         texto(35, 136, 99, 9, t("NIF", "税号"));
         texto(153, 136, 400, 9, t("Apellidos y nombre o razón social", "姓名或企业名称"));
         caja(35, 142, 110, 27, null);

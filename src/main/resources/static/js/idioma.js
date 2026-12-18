@@ -97,6 +97,8 @@ const traducir = (() => {
         "Resultado negativo. Revisa el tratamiento antes de presentar.": "结果为负，申报前请核对处理方式。",
         "Contribuyente guardado correctamente.": "纳税人已保存。", "Contribuyente eliminado.": "纳税人已删除。",
         "Contribuyente no encontrado.": "找不到纳税人。",
+        "El carácter de control del NIF no es válido.": "税号的校验字符不正确。",
+        "Documento no encontrado.": "找不到原件。",
         "Formato de NIF no válido (ej: 12345678Z o B12345674).": "税号格式有误，请参考示例。",
         "Ya existe un contribuyente con ese NIF.": "该税号已登记。", "Factura guardada correctamente.": "发票已保存。",
         "Factura eliminada.": "发票已删除。", "Factura no encontrada.": "找不到发票。",

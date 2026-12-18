@@ -116,7 +116,7 @@ PDF 参考[官方表样](https://www.boe.es/boe/dias/2026/01/26/pdfs/BOE-A-2026-
 
 1. **Archivo .303 para la AEAT** 需要填写软件开发方的 NIF，不能拿客户税号代填。程序按国家税务局占比 100%、有年度 390 申报义务、无前期余额和特殊调整处理。正数为自行缴款，负数为留抵，零为零结果。退税、自动扣款、更正申报、投资品、跨境交易、特殊税制和 SII 等情况请另行处理。
 2. **Libros AEAT XLSX** 需要填写单一活动编码与 IAE 细目（A03、A04 或 A05 开头），补全交易方西班牙税号，逐张核对收票日期。日期预填开票日，实际收票必须在开票当季。支持完整 F1 发票，交易日与开票日一致，无附加税或反向征税。收票按接收时间顺序编号，补填内容只用于本次下载。
-3. 下载前确认页面列出的条件。用 [AEAT 官方账簿校验器](https://www2.agenciatributaria.gob.es/wlpl/PACM-SERV/validarLLRs.html) 选择 2026 年核验 Excel，用 [303 模拟器](https://www2.agenciatributaria.gob.es/wlpl/A303-FWME/E2026/OPEN/index.zul) 的 **Importar → Validar** 核验申报文件。程序只检查税号格式，仍需核实登记信息、提示和申报金额。
+3. 下载前确认页面列出的条件。用 [AEAT 官方账簿校验器](https://www2.agenciatributaria.gob.es/wlpl/PACM-SERV/validarLLRs.html) 选择 2026 年核验 Excel，用 [303 模拟器](https://www2.agenciatributaria.gob.es/wlpl/A303-FWME/E2026/OPEN/index.zul) 的 **Importar → Validar** 核验申报文件。程序会核对西班牙税号的格式和校验字符，仍需核实登记信息、提示和申报金额。
 
 代码使用 [AEAT 账簿模板](https://sede.agenciatributaria.gob.es/Sede/iva/libros-registro.html) 的三行表头，导出时只保留 IVA 所需的两张表。[Modelo 303 记录设计](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_300_399/archivos_26/DR303e26v101.xlsx) 的字段位置见 [AEAT 导出代码](src/main/java/com/fiscaleasy/service/iva/Aeat_税务导出.java)。
 
@@ -200,7 +200,8 @@ Invoke-RestMethod -Uri $api -Method Post -ContentType 'application/json; charset
 | [启动器](src/main/java/com/fiscaleasy/FiscalEasyApplication_启动器.java) | 找到 `main` 方法，了解项目从哪里启动 |
 | [发票接口](src/main/java/com/fiscaleasy/controller/FacturasApi_发票接口.java) 和 [样例文件服务](src/main/java/com/fiscaleasy/service/FacturasJson_发票文件.java) | 跟踪 GET 如何读取文件、POST 如何接收请求正文并试算 |
 | [发票服务](src/main/java/com/fiscaleasy/service/Facturas_发票服务.java) | 查看金额校验、逐票舍入、抵扣确认和查重 |
-| [发票导入](src/main/java/com/fiscaleasy/service/importar/Importacion_发票导入.java) | 查看预览、复核和批量保存 |
+| [发票导入](src/main/java/com/fiscaleasy/service/importar/Importacion_发票导入.java) 和 [导入会话](src/main/java/com/fiscaleasy/service/importar/SesionImportacion_导入会话.java) | 查看预览、复核、一次性确认码和批量保存 |
+| [下载控制器](src/main/java/com/fiscaleasy/controller/DescargasWeb_下载.java) 和 [网页异常处理](src/main/java/com/fiscaleasy/controller/ErroresWeb_网页异常.java) | 查看附件、页面内预览和错误提示如何返回浏览器 |
 | [申报服务](src/main/java/com/fiscaleasy/service/Declaraciones_申报服务.java) 和 [表格导出](src/main/java/com/fiscaleasy/service/excel/Exportar_表格导出.java) | 查看季度汇总、历史明细和两种工作簿的生成过程 |
 | [发票接口测试](src/test/java/com/fiscaleasy/TestFacturasJson_发票接口测试.java) | 了解怎样模拟请求并检查成功和失败的响应 |
 

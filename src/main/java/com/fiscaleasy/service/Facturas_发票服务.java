@@ -8,8 +8,10 @@
 package com.fiscaleasy.service;
 
 import com.fiscaleasy.model.Contribuyente_纳税人;
+import com.fiscaleasy.model.DocumentoImportado_导入原件;
 import com.fiscaleasy.model.Factura_发票;
 import com.fiscaleasy.repository.FacturaRepo_发票;
+import com.fiscaleasy.repository.OriginalRepo_原件;
 import com.fiscaleasy.service.iva.DeduccionPendiente_抵扣待确认;
 import com.fiscaleasy.service.iva.Periodo_纳税期间;
 import org.springframework.stereotype.Service;
@@ -19,6 +21,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 @Service
@@ -29,40 +32,37 @@ public class Facturas_发票服务 {
     private static final BigDecimal MAXIMO_IMPORTE_金额上限 = new BigDecimal("9999999999.99");
 
     private final FacturaRepo_发票 facturasRepo_发票仓库;
+    private final OriginalRepo_原件 documentos_原件仓库;
     private final Contribuyentes_纳税人服务 contribuyentes_纳税人服务;
 
-    public Facturas_发票服务(FacturaRepo_发票 facturasRepo_发票仓库,
+    public Facturas_发票服务(FacturaRepo_发票 facturasRepo_发票仓库, OriginalRepo_原件 documentos_原件仓库,
             Contribuyentes_纳税人服务 contribuyentes_纳税人服务) {
+        this.documentos_原件仓库 = documentos_原件仓库;
         this.facturasRepo_发票仓库 = facturasRepo_发票仓库;
         this.contribuyentes_纳税人服务 = contribuyentes_纳税人服务;
     }
 
     // 查询全部 | Devuelve los registros en el orden usado por la lista.
     public List<Factura_发票> obtenerTodas_查询全部() {
-        return facturasRepo_发票仓库.findAllByOrderByFechaDesc();
+        return filtrar_按条件筛选(null, null, null);
     }
 
     // 按纳税人查询 | Limita los resultados al titular elegido.
     public List<Factura_发票> obtenerPorContribuyente_按纳税人查询(Long contribuyenteId_纳税人编号) {
-        return facturasRepo_发票仓库.findByContribuyenteIdOrderByFechaDesc(contribuyenteId_纳税人编号);
+        return contribuyenteId_纳税人编号 == null ? List.of() : filtrar_按条件筛选(contribuyenteId_纳税人编号, null, null);
     }
 
     // 按条件筛选 | Elige la consulta según el titular y las fechas disponibles.
     public List<Factura_发票> filtrar_按条件筛选(Long contribuyenteId_纳税人编号,
             Integer ejercicio_年度, Integer trimestre_季度) {
         if (ejercicio_年度 == null && trimestre_季度 == null) {
-            return contribuyenteId_纳税人编号 != null ? obtenerPorContribuyente_按纳税人查询(
-                    contribuyenteId_纳税人编号) : obtenerTodas_查询全部();
+            return facturasRepo_发票仓库.listar_筛选发票(contribuyenteId_纳税人编号, null, null);
         }
         int ano_年份 = ejercicio_年度 != null ? ejercicio_年度 : Periodo_纳税期间.hoy_获取当地日期().getYear();
         Periodo_纳税期间 periodo_期间 = trimestre_季度 == null
                 ? Periodo_纳税期间.ejercicio_确定年度范围(ano_年份)
                 : Periodo_纳税期间.trimestre_确定季度范围(ano_年份, trimestre_季度);
-        if (contribuyenteId_纳税人编号 != null) {
-            return facturasRepo_发票仓库.findByContribuyenteIdAndFechaBetweenOrderByFechaDesc(
-                    contribuyenteId_纳税人编号, periodo_期间.inicio(), periodo_期间.fin());
-        }
-        return facturasRepo_发票仓库.findByFechaBetweenOrderByFechaDesc(periodo_期间.inicio(), periodo_期间.fin());
+        return facturasRepo_发票仓库.listar_筛选发票(contribuyenteId_纳税人编号, periodo_期间.inicio(), periodo_期间.fin());
     }
 
     // 查询本季度 | Incluye la primera y la última fecha del trimestre.
@@ -70,7 +70,7 @@ public class Facturas_发票服务 {
             int ejercicio_年度, int trimestre_季度) {
         Periodo_纳税期间 periodo_期间 = Periodo_纳税期间.trimestre_确定季度范围(ejercicio_年度,
                 trimestre_季度);
-        return facturasRepo_发票仓库.findByContribuyenteIdAndFechaBetweenOrderByFechaAsc(
+        return facturasRepo_发票仓库.periodo_按期间查询(
                 contribuyenteId_纳税人编号, periodo_期间.inicio(), periodo_期间.fin());
     }
 
@@ -79,7 +79,7 @@ public class Facturas_发票服务 {
             int ejercicio_年度, int trimestre_季度) {
         Periodo_纳税期间 periodo_期间 = Periodo_纳税期间.trimestre_确定季度范围(ejercicio_年度,
                 trimestre_季度);
-        return facturasRepo_发票仓库.findByContribuyenteIdAndFechaBetweenOrderByFechaAsc(
+        return facturasRepo_发票仓库.periodo_按期间查询(
                 contribuyenteId_纳税人编号, LocalDate.of(ejercicio_年度, 1, 1), periodo_期间.fin());
     }
 
@@ -98,6 +98,17 @@ public class Facturas_发票服务 {
         return facturasRepo_发票仓库.findById(id_编号);
     }
 
+    // 来源页与下载共用查询 | La vista de origen y su descarga comparten esta consulta.
+    public Factura_发票 facturaConOriginal_查找带原件的发票(Long id) {
+        return facturasRepo_发票仓库.findWithDocumentoById(id).filter(f -> f.getDocumento() != null)
+                .orElseThrow(() -> new NoSuchElementException("Documento no encontrado."));
+    }
+
+    public DocumentoImportado_导入原件 documento_查询原件(Long id) {
+        return documentos_原件仓库.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Documento no encontrado."));
+    }
+
     /*
      * 保存发票 | Conserva el origen de una factura importada al editarla.
      *     1. 保存前锁定所属纳税人 | Bloquea al titular antes del guardado.
@@ -106,7 +117,11 @@ public class Facturas_发票服务 {
      */
     @Transactional
     public Factura_发票 guardar_保存发票(Factura_发票 factura_发票) {
-        Long titularId_纳税人编号 = factura_发票.getContribuyente().getId();
+        return guardar_保存发票(factura_发票.getContribuyente().getId(), factura_发票);
+    }
+
+    @Transactional
+    public Factura_发票 guardar_保存发票(Long titularId_纳税人编号, Factura_发票 factura_发票) {
         factura_发票.setContribuyente(contribuyentes_纳税人服务.bloquear_锁定纳税人(titularId_纳税人编号));
         if (factura_发票.getId() != null) {
             Factura_发票 anterior_原记录 = facturasRepo_发票仓库.findById(factura_发票.getId())
@@ -159,14 +174,14 @@ public class Facturas_发票服务 {
         BigDecimal porcentajeDeducible_抵扣比例 = resolverPorcentajeDeducible_确定抵扣比例(factura_发票);
         calcularImportes_计算发票金额(factura_发票, porcentajeDeducible_抵扣比例);
         factura_发票.setNumero(numeroLimpio_整理后票号);
-        factura_发票.setNifProveedor(Factura_发票.normalizarProveedor_统一供应商税号(
+        factura_发票.setNifProveedor(Contribuyentes_纳税人服务.validarProveedor_校验供应商(
                 factura_发票.getTipo(), factura_发票.getNifProveedor()));
     }
 
     // 判断是否重复 | Comprueba si ya existe otra factura del mismo emisor con ese número.
     public boolean estaDuplicada_判断是否重复(Long contribuyenteId_纳税人编号, Factura_发票 factura_发票) {
         // 先按号码筛选，再排除自己并对照开票方 | Filtra por número, excluye la propia factura y compara el emisor.
-        return facturasRepo_发票仓库.findByContribuyenteIdAndTipoAndNumeroIgnoreCase(
+        return facturasRepo_发票仓库.buscarCoincidencias_按票号查重(
                 contribuyenteId_纳税人编号, factura_发票.getTipo(), factura_发票.getNumero()).stream()
                 .anyMatch(otra_另一项 -> !otra_另一项.getId().equals(factura_发票.getId())
                         && Factura_发票.mismoEmisor_比较开票方(otra_另一项.getNifProveedor(),

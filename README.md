@@ -43,7 +43,8 @@ Los controladores reciben las peticiones y llaman al servicio correspondiente. L
 | [FacturasApi_发票接口](src/main/java/com/fiscaleasy/controller/FacturasApi_发票接口.java) | `@GetMapping` 查询、`@RequestBody` 绑定正文 · Petición y respuesta HTTP |
 | [FacturasJson_发票文件](src/main/java/com/fiscaleasy/service/FacturasJson_发票文件.java) | `leer_解析发票列表` 读文件，`calcular_试算发票` 仅试算 · Lectura y cálculo sin persistir |
 | [Facturas_发票服务](src/main/java/com/fiscaleasy/service/Facturas_发票服务.java) | `calcularImportes_计算发票金额` 逐票舍入 · Redondeo y deducción por factura |
-| [Importacion_发票导入](src/main/java/com/fiscaleasy/service/importar/Importacion_发票导入.java) | 预览、查重、确认 · Revisión y guardado del lote |
+| [Importacion_发票导入](src/main/java/com/fiscaleasy/service/importar/Importacion_发票导入.java) · [Sesión](src/main/java/com/fiscaleasy/service/importar/SesionImportacion_导入会话.java) | 预览、查重、一次性确认 · Revisión y confirmación de un solo uso |
+| [DescargasWeb_下载](src/main/java/com/fiscaleasy/controller/DescargasWeb_下载.java) · [ErroresWeb_网页异常](src/main/java/com/fiscaleasy/controller/ErroresWeb_网页异常.java) | 附件和错误响应 · Archivos y errores web |
 | [Declaraciones_申报服务](src/main/java/com/fiscaleasy/service/Declaraciones_申报服务.java) | `calcularYGuardar_计算并保存` 保存季度明细 · Cálculo y copia histórica |
 | [TestFacturasJson_发票接口测试](src/test/java/com/fiscaleasy/TestFacturasJson_发票接口测试.java) | 改文件、发请求、核对结果 · Casos de éxito y error con MockMvc |
 
@@ -109,7 +110,7 @@ En **Facturas → Importar XLSX**, descarga la plantilla, selecciona un contribu
 | `descripcion` | Texto opcional |
 | `nif_proveedor` | ID fiscal opcional de la factura recibida. También se aceptan plantillas anteriores sin esta columna. |
 
-La previsualización indica por fila los campos que faltan y los números repetidos en el archivo o ya registrados. En las expedidas, la comprobación usa el contribuyente y el número sin distinguir mayúsculas. En las recibidas, se permiten números iguales cuando ambos proveedores tienen identificadores fiscales distintos. El prefijo ES se unifica en los identificadores con forma de NIF español. Si falta uno de esos identificadores, el número repetido requiere comprobar la factura anterior. Al confirmar se guarda el lote completo y las facturas recibidas pasan al flujo habitual de confirmación de la deducción.
+La previsualización indica por fila los campos que faltan y los números repetidos en el archivo o ya registrados. En las expedidas, la comprobación usa el contribuyente y el número sin distinguir mayúsculas. En las recibidas, se permiten números iguales cuando ambos proveedores tienen identificadores fiscales distintos. Para un NIF español se normaliza el prefijo ES y se comprueba el carácter de control. Esta comprobación local no acredita el alta censal. Si falta uno de esos identificadores, el número repetido requiere comprobar la factura anterior. Al confirmar se guarda el lote completo y las facturas recibidas pasan al flujo habitual de confirmación de la deducción.
 
 ### Factura en PDF
 
