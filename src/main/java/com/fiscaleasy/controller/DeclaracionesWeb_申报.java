@@ -113,8 +113,11 @@ public class DeclaracionesWeb_申报 {
             String prefijo_前缀 = "2026" + Contribuyentes_纳税人服务.validarNif_校验税号(copia_快照.datos().nif());
             if ("303".equals(formato_格式)) {
                 String nombre_文件名 = prefijo_前缀 + "_" + d_草稿.getTrimestre() + "T.303";
-                return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_OCTET_STREAM)
-                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nombre_文件名 + "\"")
+                return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                        .header("X-Content-Type-Options", "nosniff")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                        .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                                .filename(nombre_文件名, StandardCharsets.UTF_8).build().toString())
                         .body(Aeat_税务导出.modelo303_生成申报文件(copia_快照, campos_表单.get("nifED")));
             }
             if (!"xlsx".equals(formato_格式)) throw new IllegalArgumentException("Formato desconocido.");
@@ -277,6 +280,7 @@ public class DeclaracionesWeb_申报 {
     // 两种 Excel 下载共用文件头 | Ambos libros comparten las cabeceras de descarga.
     private ResponseEntity.BodyBuilder descargaExcel_下载表格(String nombreArchivo_文件名) {
         return ResponseEntity.ok()
+                .header("X-Content-Type-Options", "nosniff")
                 .contentType(MediaType.parseMediaType(
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()

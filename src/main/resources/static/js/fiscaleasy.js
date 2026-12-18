@@ -86,10 +86,15 @@
             return Math.max(max, dev, ded);
         }, 0);
 
-        const altura = valor => maxVal ? Math.abs(Number(valor)) * 100 / maxVal + "%" : "0%";
+        const altura = (valor) => {
+            const num = Number(valor);
+            return maxVal > 0 && Number.isFinite(num) ? (Math.abs(num) * 100 / maxVal) + "%" : "0%";
+        };
         groups.forEach((el) => {
-            el.querySelector(".js-bar-dev").style.height = altura(el.dataset.dev);
-            el.querySelector(".js-bar-ded").style.height = altura(el.dataset.ded);
+            const barDev = el.querySelector(".js-bar-dev");
+            const barDed = el.querySelector(".js-bar-ded");
+            if (barDev) barDev.style.height = altura(el.dataset.dev);
+            if (barDed) barDed.style.height = altura(el.dataset.ded);
         });
     }
 })();

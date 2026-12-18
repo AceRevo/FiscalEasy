@@ -149,7 +149,7 @@ public final class Aeat_税务导出 {
             celda_单元格.setCellStyle(fila_行.getSheet().getColumnStyle(i++));
             if (valor_值 instanceof Number n) celda_单元格.setCellValue(n.doubleValue());
             else if (valor_值 instanceof LocalDate fecha_日期) celda_单元格.setCellValue(fecha_日期);
-            else celda_单元格.setCellValue(valor_值.toString());
+            else if (valor_值 != null) celda_单元格.setCellValue(valor_值.toString());
         }
     }
 

@@ -79,8 +79,8 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
         <configuration>
-          <!-- 启动类全名要和源码一致 | El nombre completo debe coincidir con la clase de arranque. -->
-          <mainClass>com.fiscaleasy.FiscalEasyApplication_启动器</mainClass>
+          <!-- Lanzador ASCII que delega en FiscalEasyApplication_启动器 (evita ClassNotFoundException en Windows CP1252). -->
+          <mainClass>com.fiscaleasy.FiscalEasyApplication</mainClass>
         </configuration>
       </plugin>
       <plugin>
