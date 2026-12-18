@@ -1,6 +1,6 @@
 # FiscalEasy
 
-[简体中文说明](README.zh-CN.md)
+[简体中文说明](README.zh-CN.md) · [Guía de clase en español y chino · 中西双语课堂讲解导航](./课堂讲解导航.md)
 
 Aplicación web sencilla en **Spring Boot + Spring Data JPA + Thymeleaf + MariaDB (XAMPP)** para la gestión de contribuyentes, facturas, cálculo trimestral del IVA y exportación de libros registro a Excel (`.xlsx`).
 
