@@ -245,6 +245,7 @@ class TestImportacionFacturas_表格导入测试 {
         assertThat(facturas_发票服务.obtenerPorContribuyente_按纳税人查询(titular_纳税人编号)).isEmpty();
     }
 
+    // ┌─ P04 · 并发导入与回滚 | Probar dos importaciones simultáneas ──────────────┐
     /*
      * 并发确认不重复 | Comprueba que un conflicto no deja un lote a medias.
      *     1. 让两个任务同时提交有重复项的批次 | Lanza dos confirmaciones con facturas coincidentes.
@@ -283,6 +284,7 @@ class TestImportacionFacturas_表格导入测试 {
             contribuyentes_纳税人服务.eliminar_删除记录(titular_纳税人编号);
         }
     }
+    // └─ P04 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
     // 同步执行确认 | Espera la señal antes de intentar guardar el lote.
     private boolean confirmarTras_同步执行确认(CountDownLatch inicio_开始日,

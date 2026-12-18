@@ -22,8 +22,10 @@ public interface ContribuyenteRepo_纳税人 extends JpaRepository<Contribuyente
     // 按税号查找 | Busca un titular por su NIF.
     Optional<Contribuyente_纳税人> findByNif(String nif);
 
+    // ┌─ D08a · 同一纳税人的写入锁 | Bloqueo de escritura por titular ─────────────┐
     // 锁定纳税人 | Serializa las escrituras de facturas de un mismo titular.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Contribuyente c where c.id = :id")
     Optional<Contribuyente_纳税人> bloquearParaGuardarFacturas_锁定纳税人(@Param("id") Long id);
+    // └─ D08a · 结束 Fin ──────────────────────────────────────────────────────────┘
 }

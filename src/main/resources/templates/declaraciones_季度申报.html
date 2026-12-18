@@ -19,12 +19,14 @@
         <a th:if="${revisarFacturas}"
             th:href="@{/facturas(contribuyenteId=${contribuyenteId},ejercicio=${ejercicio},trimestre=${trimestre})}"
             class="block">Ver las facturas del trimestre</a>
+        <!--/* ┌─ D09c · 跳回具体发票 | Abrir la factura pendiente ─────────────────────────┐ */-->
         <ul class="pending-list" th:if="${deduccionesPendientes != null}">
             <li th:each="pendiente : ${deduccionesPendientes}">
                 <a th:href="@{/facturas/editar(id=${pendiente.id})} + '#formulario-factura'"
                     th:text="|Confirmar deducción · ${pendiente.numero}|"></a>
             </li>
         </ul>
+        <!--/* └─ D09c · 结束 Fin ──────────────────────────────────────────────────────────┘ */-->
     </div>
 
     <!--/* 按期间预览，提交后才创建草稿 | Consulta por periodo y genera el borrador al enviar el formulario. */-->
@@ -34,6 +36,7 @@
             <p>Añade un contribuyente para consultar el IVA.</p>
             <a class="button primary" th:href="@{/contribuyentes} + '#formulario-contribuyente'">Añadir contribuyente</a>
         </div>
+        <!--/* ┌─ D13a · 查看明细与保存草稿 | Consultar o guardar el cálculo ───────────────┐ */-->
         <form th:unless="${#lists.isEmpty(contribuyentes)}" th:action="@{/declaraciones}" method="get" class="control-grid">
             <th:block th:replace="~{fragments/comunes_共用片段 :: periodo('periodo', true)}"></th:block>
             <button type="submit" class="button">Ver desglose</button>
@@ -45,6 +48,7 @@
                 </button>
             </div>
         </form>
+        <!--/* └─ D13a · 结束 Fin ──────────────────────────────────────────────────────────┘ */-->
     </section>
 
     <th:block th:if="${desglose != null}">

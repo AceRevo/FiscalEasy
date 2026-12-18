@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+// ┌─ A01e · 一次查询发票与纳税人 | Consultar facturas con su titular ──────────┐
 @Repository
 public interface FacturaRepo_发票 extends JpaRepository<Factura_发票, Long> {
     // 列表带出纳税人，不加载原件 | Una sola consulta para las facturas y sus titulares, sin los archivos.
@@ -26,6 +27,7 @@ public interface FacturaRepo_发票 extends JpaRepository<Factura_发票, Long> 
             order by f.fecha desc
             """)
     List<Factura_发票> listar_筛选发票(Long id, LocalDate inicio, LocalDate fin);
+// └─ A01e · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 季度计算和导出始终限定纳税人 | Los libros de un titular se ordenan de la más antigua a la más reciente.
     @Query("""

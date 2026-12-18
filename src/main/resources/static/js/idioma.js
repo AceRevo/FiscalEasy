@@ -212,6 +212,7 @@ const traducir = (() => {
         if (/: rellena el dato/.test(es)) return "请按发票补填";
     }
 
+    // ┌─ D16d · 在西语后附加中文 | Añadir notas en chino ──────────────────────────┐
     const botones = document.querySelectorAll("[data-lang]");
     const vista = document.querySelector(".vista-303 img");
     const cambios = [];
@@ -220,6 +221,7 @@ const traducir = (() => {
         const zh = bilingue() && nota(es);
         return zh ? es + "（" + zh + "）" : es;
     }
+    // └─ D16d · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 只修改界面文字，切换时不刷新表单 | Cambia las etiquetas sin perder la edición o el lote pendiente.
     const nodos = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

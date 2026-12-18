@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
+// ┌─ D07b · 会话独立保存预览 | Separar las vistas por sesión ──────────────────┐
 /*
  * 每个浏览器会话只有一份预览 | Una sola vista previa por sesión.
  *     1. 新上传或重新复核时废弃旧确认码 | Invalida el código al subir o revisar de nuevo.
@@ -28,6 +29,7 @@ public class SesionImportacion_导入会话 {
     public SesionImportacion_导入会话(Importacion_发票导入 importacion) {
         this.importacion = importacion;
     }
+// └─ D07b · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     public synchronized Previa_预览 tabla_预览表格(Long titular, MultipartFile archivo) throws IOException {
         pendiente_待确认 = null;
@@ -59,6 +61,7 @@ public class SesionImportacion_导入会话 {
         return preparar_生成确认码(vista);
     }
 
+    // ┌─ D07d · 签发并消费一次性确认码 | Usar un código una sola vez ──────────────┐
     private Previa_预览 preparar_生成确认码(Vista_导入预览 vista) {
         if (!vista.importable_判断能否导入()) return new Previa_预览(vista, null, revision);
         pendiente_待确认 = new Previa_预览(vista, UUID.randomUUID().toString(), revision);
@@ -80,4 +83,5 @@ public class SesionImportacion_导入会话 {
             throw new IllegalArgumentException(ex.getMessage() + " No se guardó el lote. Vuelve a previsualizarlo.", ex);
         }
     }
+    // └─ D07d · 结束 Fin ──────────────────────────────────────────────────────────┘
 }

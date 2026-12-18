@@ -22,6 +22,7 @@ public final class Vista303_申报预览 {
     private final Aeat_税务导出.Modelo303 datos;
     private final boolean chino;
 
+    // ┌─ D16c · 同一页生成 PDF 和 PNG | Generar ambos formatos desde una página ───┐
     // 从同一页生成网页图和下载文件 | El navegador y la descarga muestran la misma página A4.
     public static byte[] generar_生成(Aeat_税务导出.Modelo303 datos, boolean chino, boolean pdf) throws IOException {
         try (var doc = new PDDocument(); var salida = new ByteArrayOutputStream();
@@ -36,6 +37,7 @@ public final class Vista303_申报预览 {
             return salida.toByteArray();
         }
     }
+    // └─ D16c · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     private Vista303_申报预览(PDPageContentStream lienzo, PDType0Font fuente, Aeat_税务导出.Modelo303 datos, boolean chino) {
         this.lienzo = lienzo;

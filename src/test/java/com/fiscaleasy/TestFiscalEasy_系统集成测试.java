@@ -90,6 +90,7 @@ class TestFiscalEasy_系统集成测试 {
         assertThat(contribuyentes_纳税人服务.obtenerTodos_查询全部()).isEmpty();
     }
 
+    // ┌─ P05 · 统计列表查询次数 | Contar las consultas del listado ────────────────┐
     // 每次清空一级缓存再访问纳税人姓名 | Verifica cada filtro sin aprovechar la caché de JPA.
     @Test
     void listado_每种筛选只查询一次() {
@@ -116,6 +117,7 @@ class TestFiscalEasy_系统集成测试 {
             stats.setStatisticsEnabled(anterior);
         }
     }
+    // └─ P05 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
     @Test
     void descargas_缺失文件返回404() throws Exception {
@@ -142,6 +144,7 @@ class TestFiscalEasy_系统集成测试 {
                         .param("nifED", "12345678A").param("conforme", "si"))
                 .andExpect(status().isBadRequest()).andExpect(content().string(containsString("control")))
                 .andExpect(header().doesNotExist("Content-Disposition"));
+        // ┌─ P06 · 核对文件长度与栏位 | Comprobar la longitud y las posiciones ────────┐
         byte[] bytes = mockMvc_模拟客户端.perform(modelo.param("conforme", "si")).andExpect(status().isOk())
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("Content-Disposition", containsString("202623456789D_2T.303")))
@@ -163,6 +166,7 @@ class TestFiscalEasy_系统集成测试 {
         for (int inicio : List.of(198, 220, 339, 407)) {
             assertThat(p3.substring(inicio, inicio + 17)).isEqualTo("00000000000001837");
         }
+        // └─ P06 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
         mockMvc_模拟客户端.perform(get("/declaraciones/preparacion").param("id", id))
                 .andExpect(content().string(containsString("303.png?id=" + id)))
@@ -303,6 +307,7 @@ class TestFiscalEasy_系统集成测试 {
         }
     }
 
+    // ┌─ P07 · 改票号后保留旧快照 | Conservar el detalle original ─────────────────┐
     /*
      * 检测等额修改 | Cambia un número sin alterar la cuota y comprueba el historial.
      *     1. 修改票号但不改变金额 | Cambia el número sin variar el importe.
@@ -339,6 +344,7 @@ class TestFiscalEasy_系统集成测试 {
                     .isEqualTo("IVA-INTERNO-1");
         }
     }
+    // └─ P07 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
     // 验证期间边界 | Distingue el cierre de un ejercicio y el cambio de trimestre.
     @Test

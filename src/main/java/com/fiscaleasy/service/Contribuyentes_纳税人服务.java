@@ -49,6 +49,7 @@ public class Contribuyentes_纳税人服务 {
                 .orElseThrow(() -> new IllegalArgumentException("Contribuyente no encontrado."));
     }
 
+    // ┌─ D01 · 校验税号末位 | Verificar el carácter de control del NIF ────────────┐
     // 登记和导出使用相同校验 | Valida el formato y el control tanto en el alta como al exportar.
     public static String validarNif_校验税号(String nif_税号) {
         String valor_值 = nif_税号 == null ? "" : nif_税号.trim().toUpperCase(java.util.Locale.ROOT);
@@ -79,6 +80,7 @@ public class Contribuyentes_纳税人服务 {
         int control_校验位 = (10 - suma_合计 % 10) % 10;
         return ("NPQRSW".indexOf(inicial_首位) >= 0 ? "JABCDEFGHI" : "0123456789").charAt(control_校验位);
     }
+    // └─ D01 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
     // 外国供应商保留原有标识规则 | Solo se aplica el control español a identificadores con forma de NIF.
     public static String validarProveedor_校验供应商(String tipo, String identificador) {

@@ -243,6 +243,7 @@ class TestImportacionFacturaPdf_PDF导入测试 {
                 .andExpect(content().string(containsString("Ya existe en FiscalEasy")));
     }
 
+    // ┌─ P03 · 混合 PDF 的来源页 | Verificar texto y OCR en un PDF ────────────────┐
     /*
      * 合并文字页与扫描页 | Comprueba la página y el método de cada dato.
      *     1. 生成同时包含文字页和图片页的样例 | Crea una factura con una página de texto y otra de imagen.
@@ -287,6 +288,7 @@ class TestImportacionFacturaPdf_PDF导入测试 {
                 .andExpect(model().attributeDoesNotExist("token"))
                 .andExpect(content().string(containsString("Ya existe en FiscalEasy")));
     }
+    // └─ P03 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
     // 强制识别 | Recupera campos cuando la capa de texto está incompleta.
     @Test

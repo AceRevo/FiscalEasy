@@ -9,6 +9,7 @@ package com.fiscaleasy;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
+// ┌─ T01 · 启动 Spring Boot | Iniciar la aplicación ───────────────────────────┐
 @SpringBootApplication
 public class FiscalEasyApplication_启动器 {
     /*
@@ -20,3 +21,4 @@ public class FiscalEasyApplication_启动器 {
         SpringApplication.run(FiscalEasyApplication_启动器.class, args_参数);
     }
 }
+// └─ T01 · 结束 Fin ───────────────────────────────────────────────────────────┘

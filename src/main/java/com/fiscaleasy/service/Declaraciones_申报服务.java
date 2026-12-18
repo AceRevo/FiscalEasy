@@ -78,6 +78,7 @@ public class Declaraciones_申报服务 {
                 ejercicio_年度, trimestre_季度));
     }
 
+    // ┌─ D09a · 空季度和未确认收票 | Comprobar el trimestre ───────────────────────┐
     // 核对季度发票 | Rechaza un trimestre vacío o con deducciones sin confirmar.
     private List<Factura_发票> facturasValidas_核对季度发票(Long contribuyenteId_纳税人编号,
             int ejercicio_年度, int trimestre_季度) {
@@ -89,7 +90,9 @@ public class Declaraciones_申报服务 {
         facturas_发票服务.comprobarDeduccionesConfirmadas_检查抵扣确认(facturas_发票列表);
         return facturas_发票列表;
     }
+    // └─ D09a · 结束 Fin ──────────────────────────────────────────────────────────┘
 
+    // ┌─ D13b · 按税率汇总开票和收票 | Agrupar las cuotas por tipo ────────────────┐
     /*
      * 按税率分类 | Acumula bases y cuotas por tipo de IVA.
      *     1. 为每种支持的税率重置小计 | Reinicia los acumuladores para cada tipo admitido.
@@ -122,7 +125,9 @@ public class Declaraciones_申报服务 {
         }
         return desglose_税率明细;
     }
+    // └─ D13b · 结束 Fin ──────────────────────────────────────────────────────────┘
 
+    // ┌─ D14a · 保存本季计算依据 | Guardar el detalle trimestral ──────────────────┐
     /*
      * 计算并保存 | Genera un borrador y conserva los datos usados en el cálculo.
      *     1. 锁定纳税人并校验期间发票 | Bloquea al titular y comprueba las facturas del periodo.
@@ -164,6 +169,7 @@ public class Declaraciones_申报服务 {
         }
         return borradoresRepo_申报仓库.save(declaracion_申报记录);
     }
+    // └─ D14a · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     /*
      * 生成逐票明细 | Ordena las facturas y enlaza los metadatos de sus originales.
@@ -218,6 +224,7 @@ public class Declaraciones_申报服务 {
         }
     }
 
+    // ┌─ D18a · 检查草稿是否过期 | Comparar el borrador con los datos actuales ────┐
     // 判断数据变动 | Compara reglas, titular y facturas aunque el importe final coincida.
     private boolean desactualizada_判断数据变动(Declaracion_申报草稿 borrador_草稿,
             Preparacion_申报快照 datos_快照数据) {
@@ -230,6 +237,7 @@ public class Declaraciones_申报服务 {
                 || !datos_快照数据.nif().equals(titular_纳税人.getNif())
                 || !datos_快照数据.facturas().equals(detallar_生成逐票明细(actuales_当前记录));
     }
+    // └─ D18a · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 查找草稿 | Informa si la declaración solicitada ya no existe.
     private Declaracion_申报草稿 buscarBorrador_查找草稿(Long id_编号) {

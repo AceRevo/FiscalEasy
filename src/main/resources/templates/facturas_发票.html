@@ -92,6 +92,7 @@
     <!--/* 收票的抵扣比例和确认选项分别提交 | El porcentaje y la confirmación de una compra son campos distintos. */-->
     <section class="panel padded" id="formulario-factura" aria-labelledby="edicion-factura">
         <h2 id="edicion-factura" th:text="${facturaEditar != null ? 'Editar factura' : 'Registrar factura manualmente'}"></h2>
+        <!--/* ┌─ A01a · 表单提交与纳税人编号 | Enviar el formulario con el titular ────────┐ */-->
         <form th:action="@{/facturas/guardar}" method="post" class="fields">
             <input type="hidden" name="id" th:value="${facturaEditar?.id}">
             <div>
@@ -103,6 +104,7 @@
                         th:selected="${facturaEditar != null ? facturaEditar.contribuyente.id == c.id : contribuyenteId == c.id}"></option>
                 </select>
             </div>
+        <!--/* └─ A01a · 结束 Fin ──────────────────────────────────────────────────────────┘ */-->
             <div>
                 <label for="tipo">Tipo</label>
                 <select id="tipo" name="tipo" required>
@@ -143,6 +145,7 @@
                     <option value="4" th:selected="${facturaEditar != null and facturaEditar.tipoIva.intValue() == 4}">4%</option>
                 </select>
             </div>
+            <!--/* ┌─ D10a · 第二次确认抵扣比例 | Confirmar el porcentaje deducible ────────────┐ */-->
             <div>
                 <label for="porcentajeDeducible">% Deducible</label>
                 <input type="number" step="0.01" min="0" max="100" id="porcentajeDeducible"
@@ -163,6 +166,7 @@
                 </label>
                 <div class="help" id="ayudaDeduccion">Si no se deduce nada, confirma un 0 %.</div>
             </div>
+            <!--/* └─ D10a · 结束 Fin ──────────────────────────────────────────────────────────┘ */-->
             <div class="full">
                 <div class="live-preview" id="live-factura-preview" aria-live="polite" hidden>
                     <div class="live-preview-item"><span>Cuota IVA</span><strong id="prev-cuota">0,00 €</strong></div>

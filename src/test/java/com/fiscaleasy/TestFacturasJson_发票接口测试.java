@@ -50,6 +50,7 @@ class TestFacturasJson_发票接口测试 {
                 () -> directorio_临时目录.resolve("facturas.json").toUri().toString());
     }
 
+    // ┌─ P01 · 更换样例和损坏文件 | Probar cambios y errores del fichero ──────────┐
     /*
      * 反复读取与报错 | Cambia el fichero entre consultas y comprueba los códigos de error.
      *     1. 依次模拟缺文件和不可读路径 | Simula un archivo ausente y una ruta ilegible.
@@ -80,7 +81,9 @@ class TestFacturasJson_发票接口测试 {
                     jsonPath("$.error").exists());
         }
     }
+    // └─ P01 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
+    // ┌─ P02 · 试算结果与错误请求 | Comprobar el cálculo y los errores ────────────┐
     // 试算不入库 | Verifica el resultado y el estado pendiente de una compra.
     @Test
     void calculoSinAlta_试算不入库() throws Exception {
@@ -97,4 +100,5 @@ class TestFacturasJson_发票接口测试 {
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").exists());
         }
     }
+    // └─ P02 · 结束 Fin ───────────────────────────────────────────────────────────┘
 }

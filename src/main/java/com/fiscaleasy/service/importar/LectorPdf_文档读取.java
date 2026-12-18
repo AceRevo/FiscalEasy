@@ -68,6 +68,7 @@ final class LectorPdf_文档读取 {
             if (documento_文档.isEncrypted() || !documento_文档.getCurrentAccessPermission().canExtractContent()) {
                 throw new IllegalArgumentException("El PDF está protegido. Usa una copia sin protección.");
             }
+            // ┌─ D03a · 逐页读取同一张发票 | Recorrer las páginas de una factura ──────────┐
             int totalPaginas_总页数 = documento_文档.getNumberOfPages();
             if (totalPaginas_总页数 < 1 || totalPaginas_总页数 > MAX_PAGINAS_页数上限) {
                 throw new IllegalArgumentException("Sube una sola factura en un PDF de hasta "
@@ -92,6 +93,7 @@ final class LectorPdf_文档读取 {
                         "El PDF no contiene texto extraíble. Usa un escaneo legible o registra la factura manualmente.");
             }
             return extraer_提取发票字段(paginas_页面列表, totalPaginas_总页数, tipo_类型, avisos_提示列表);
+            // └─ D03a · 结束 Fin ──────────────────────────────────────────────────────────┘
         } catch (InvalidPasswordException ex_异常) {
             throw new IllegalArgumentException("El PDF está protegido. Usa una copia sin protección.", ex_异常);
         } catch (IOException ex_异常) {
@@ -99,6 +101,7 @@ final class LectorPdf_文档读取 {
         }
     }
 
+    // ┌─ D03b · 提取文字或转交 OCR | Extraer texto o usar OCR ─────────────────────┐
     /*
      * 读取单页 | Intenta extraer texto y recurre al OCR cuando corresponde.
      *     1. 区分从零开始的索引和从一开始的页码 | Convierte el índice que empieza en cero en número de página.
@@ -125,6 +128,7 @@ final class LectorPdf_文档读取 {
             throw new IllegalArgumentException("Página " + numero_页码 + ": " + ex_异常.getMessage(), ex_异常);
         }
     }
+    // └─ D03b · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 整理文本行 | Normaliza espacios especiales y descarta las líneas vacías.
     private List<String> lineasDe_整理文本行(String texto_文本) {
@@ -183,6 +187,7 @@ final class LectorPdf_文档读取 {
             }
         }
 
+        // ┌─ D04 · 标注来源页和冲突 | Indicar las páginas y los conflictos ────────────┐
         // 多页出现同一个值也只算一个候选 | El mismo dato en varias páginas cuenta como un único candidato.
         if (valores_候选值.size() == 1) {
             String origen_来源 = coincidencias_匹配页.stream().map(
@@ -201,6 +206,7 @@ final class LectorPdf_文档读取 {
             avisos_提示列表.add(campo_字段 + ": rellena el dato que aparece en la factura.");
         }
         return "";
+        // └─ D04 · 结束 Fin ───────────────────────────────────────────────────────────┘
     }
 
     // 构造标签规则 | Reconoce etiquetas al principio de línea seguidas de un valor.

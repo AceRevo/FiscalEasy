@@ -34,6 +34,7 @@ public final class Aeat_税务导出 {
     private static final String REQUISITO_适用条件 =
             "Se requiere un borrador vigente de " + EJERCICIO_年度 + " en régimen general.";
 
+    // ┌─ D17a · 定长栏位的位置 | Posiciones del fichero de longitud fija ──────────┐
     // DR303 2026 v1.01，页内起始位置从 1 算起 | Posiciones desde 1 dentro de cada página.
     private static final int ANCHO_IMPORTE_金额宽度 = 17, ANCHO_TIPO_比例宽度 = 5;
     // 第 1 页 | Liquidación del régimen general.
@@ -46,13 +47,16 @@ public final class Aeat_税务导出 {
     // 第 3 页 | Resultado y atribución al Estado.
     private static final int SUMA_64 = 199, PORCENTAJE_ESTADO_65 = 216, CUOTA_ESTADO_66 = 221;
     private static final int RESULTADO_69 = 340, LIQUIDACION_71 = 408;
+    // └─ D17a · 结束 Fin ──────────────────────────────────────────────────────────┘
 
+    // ┌─ D18b · 判断 303 是否可用 | Comprobar si se admite el modelo 303 ──────────┐
     // 页面和下载共用适用范围 | La pantalla y la descarga admiten el mismo perfil.
     public static boolean admite_支持申报(Preparacion_申报快照.Guardada_历史快照 copia_快照) {
         var d_草稿 = copia_快照.borrador();
         return !copia_快照.desactualizada() && d_草稿.getEjercicio() == EJERCICIO_年度 && Contribuyente_纳税人.REGIMEN_GENERAL_一般税制
                 .equalsIgnoreCase(d_草稿.getContribuyente().getRegimenFiscal().trim());
     }
+    // └─ D18b · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // DR303e26 v1.01，位置从 1 起算 | Posiciones desde 1. Importes en céntimos, N para negativos.
     private static void importe_填写金额(StringBuilder pagina_页, int posicion_位置, BigDecimal valor_金额) {
@@ -106,6 +110,7 @@ public final class Aeat_税务导出 {
                 importes_金额.merge(28, f_发票.base(), BigDecimal::add);
             }
         }
+        // ┌─ D16a · 填写 303 核心栏位 | Asignar las casillas del modelo 303 ───────────┐
         importes_金额.put(2, BigDecimal.valueOf(4));
         importes_金额.put(5, BigDecimal.TEN);
         importes_金额.put(8, BigDecimal.valueOf(21));
@@ -116,8 +121,10 @@ public final class Aeat_税务导出 {
         // 普通境内业务，无其他调整 | Sin saldos previos ni ajustes, 100 % Estado.
         for (int n : new int[]{46, 64, 66, 69, 71}) importes_金额.put(n, d_草稿.getResultado());
         return new Modelo303(validarNif_校验税号(datos_明细.nif()), nombre_名称, d_草稿.getTrimestre(), Map.copyOf(importes_金额));
+        // └─ D16a · 结束 Fin ──────────────────────────────────────────────────────────┘
     }
 
+    // ┌─ D17b · 生成 303 定长文件 | Construir el fichero del modelo 303 ───────────┐
     public static byte[] modelo303_生成申报文件(Preparacion_申报快照.Guardada_历史快照 copia_快照, String nifED_开发方税号) {
         Modelo303 datos = datos303_申报栏位(copia_快照);
         String periodo_期间 = Integer.toString(EJERCICIO_年度) + datos.trimestre() + "T";
@@ -155,6 +162,7 @@ public final class Aeat_税务导出 {
         return (cabecera_文件头 + p1_首页 + p3_结果页 + did_银行页 + "</" + etiqueta_标签)
                 .getBytes(StandardCharsets.ISO_8859_1);
     }
+    // └─ D17b · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 收票必须在开票当季登记 | El cálculo de FiscalEasy solo admite recepción en el mismo trimestre.
     private static LocalDate recepcion_收票日(Factura_发票 f_发票, Map<String, String> campos_表单) {
@@ -182,6 +190,7 @@ public final class Aeat_税务导出 {
         }
     }
 
+    // ┌─ D15c · 套用 AEAT 账簿模板 | Rellenar la plantilla de la AEAT ─────────────┐
     // 保留官方三行表头，逐列写入真实日期和数值 | Conserva las tres cabeceras y los formatos de la plantilla.
     public static byte[] libros_生成账簿(List<Factura_发票> facturas_发票列表, Map<String, String> campos_表单) {
         String iae_活动 = campos_表单.getOrDefault("iae", "").strip().toUpperCase(Locale.ROOT);
@@ -225,4 +234,5 @@ public final class Aeat_税务导出 {
             throw new IllegalStateException("No se pudo generar el libro AEAT.", ex_异常);
         }
     }
+    // └─ D15c · 结束 Fin ──────────────────────────────────────────────────────────┘
 }

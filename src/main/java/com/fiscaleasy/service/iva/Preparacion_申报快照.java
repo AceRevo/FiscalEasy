@@ -17,12 +17,14 @@ import java.util.List;
 // 组件名对应表单或 JSON 中的字段 | Los componentes conservan los nombres del formulario o del JSON.
 public record Preparacion_申报快照(String titular, String nif, LocalDate inicio, LocalDate fin,
         Regla_计算规则 regla, List<Linea_发票明细> facturas, List<Incidencia_核对项> incidencias) {
+    // ┌─ D14b · 记录规则版本 | Identificar las reglas aplicadas ───────────────────┐
     public static final Regla_计算规则 REGLA_VIGENTE_现行规则 = new Regla_计算规则(
             "IVA-INTERNO-1", "Cálculo trimestral interno con los tipos 4 %, 10 % y 21 %.",
             "Cuota IVA = base × tipo / 100. Las expedidas aportan su cuota al IVA devengado.",
             "Cuota deducible = cuota IVA × porcentaje confirmado / 100. Las recibidas aportan su cuota deducible.",
             "Resultado = suma del IVA devengado − suma del IVA deducible.",
             "Cuotas de cada factura redondeadas a dos decimales (HALF_UP) antes de sumar.");
+    // └─ D14b · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     /*
      * 检查快照完整性 | Comprueba los campos necesarios antes de mostrar o exportar los datos.
@@ -49,6 +51,7 @@ public record Preparacion_申报快照(String titular, String nif, LocalDate ini
         return true;
     }
 
+    // ┌─ D14c · 给出待核对事项 | Señalar los datos que conviene revisar ───────────┐
     // 收集核对提示 | Señala problemas de documentación, deducción o resultado.
     public static List<Incidencia_核对项> comprobar_收集核对提示(List<Linea_发票明细> facturas_发票列表,
             BigDecimal resultado_结果) {
@@ -76,6 +79,7 @@ public record Preparacion_申报快照(String titular, String nif, LocalDate ini
         }
         return List.copyOf(incidencias_异常列表);
     }
+    // └─ D14c · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 计算规则 | Versión y explicación de las operaciones aplicadas al cálculo.
     public record Regla_计算规则(String version, String alcance, String cuota, String deduccion, String resultado,

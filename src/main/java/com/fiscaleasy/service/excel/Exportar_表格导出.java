@@ -35,6 +35,7 @@ public class Exportar_表格导出 {
         this.contribuyentes_纳税人服务 = contribuyentes_纳税人服务;
     }
 
+    // ┌─ D15b · 从一月累计的账簿 | Acumular los libros desde enero ────────────────┐
     // 内部账簿和 AEAT 使用同一期间 | Ambos libros parten del mismo acumulado anual.
     public List<Factura_发票> acumuladas_累计发票(Long titular_纳税人, int ejercicio_年度, int trimestre_季度) {
         contribuyentes_纳税人服务.exigir_查找纳税人(titular_纳税人);
@@ -72,7 +73,9 @@ public class Exportar_表格导出 {
             throw new IllegalStateException("No se pudo generar el archivo Excel.", ex_异常);
         }
     }
+    // └─ D15b · 结束 Fin ──────────────────────────────────────────────────────────┘
 
+    // ┌─ D15a · 季度准备包的四张表 | Preparar las cuatro hojas del trimestre ──────┐
     /*
      * 生成准备包 | Escribe las cuatro hojas del borrador en un único libro.
      *     1. 读取已保存的历史数据 | Usa la copia almacenada con el borrador.
@@ -89,6 +92,7 @@ public class Exportar_表格导出 {
             throw new IllegalStateException("No se pudo generar el paquete de preparación.", ex_异常);
         }
     }
+    // └─ D15a · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 写入季度汇总 | Presenta el titular, el periodo y los totales guardados.
     private void resumen_写入季度汇总(Libro_工作簿 libro_工作簿,

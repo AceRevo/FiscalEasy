@@ -10,7 +10,9 @@ public final class FiscalEasyApplication {
 
     private FiscalEasyApplication() {}
 
+    // ┌─ T01a · 兼容启动入口 | Lanzador para Windows ──────────────────────────────┐
     public static void main(String[] args) {
         SpringApplication.run(FiscalEasyApplication_启动器.class, args);
     }
+    // └─ T01a · 结束 Fin ──────────────────────────────────────────────────────────┘
 }

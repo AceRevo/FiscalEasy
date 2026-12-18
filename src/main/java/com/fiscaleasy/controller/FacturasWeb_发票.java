@@ -77,6 +77,7 @@ public class FacturasWeb_发票 {
         return VISTA_FACTURAS_发票视图;
     }
 
+    // ┌─ A01b · 网页接收字段并转交服务 | Recoger y delegar el formulario ──────────┐
     // 由服务在事务内查找并锁定纳税人 | El servicio carga al titular con bloqueo dentro de la transacción.
     @PostMapping("/guardar")
     public String guardarFactura_保存发票(@RequestParam(name = "id", required = false) Long id_编号,
@@ -103,7 +104,9 @@ public class FacturasWeb_发票 {
         });
         return REDIRECT_FACTURAS_发票跳转;
     }
+    // └─ A01b · 结束 Fin ──────────────────────────────────────────────────────────┘
 
+    // ┌─ D08b · 查看来源与指纹 | Consultar el origen y la huella ──────────────────┐
     // 查看来源 | Muestra dónde se encontró la factura importada.
     @GetMapping("/origen")
     public String origen_查看来源(@RequestParam("id") Long id_编号, Model model_页面模型) {
@@ -111,6 +114,7 @@ public class FacturasWeb_发票 {
         model_页面模型.addAttribute("factura", factura_发票);
         return "origen-factura_发票来源";
     }
+    // └─ D08b · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 删除发票 | Tramita la baja por POST y vuelve a la lista.
     @PostMapping("/eliminar")

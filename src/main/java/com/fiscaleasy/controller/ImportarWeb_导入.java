@@ -57,6 +57,7 @@ public class ImportarWeb_导入 {
         });
     }
 
+    // ┌─ D02 · 上传 PDF | Recibir el PDF para su revisión ─────────────────────────┐
     @PostMapping(value = "/previsualizar-pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public String previsualizarPdf_预览文档(@RequestParam("contribuyenteId") Long id,
             @RequestParam("tipo") String tipo, @RequestParam("archivo") MultipartFile archivo,
@@ -66,6 +67,7 @@ public class ImportarWeb_导入 {
         return previsualizar_处理上传(id, model,
                 () -> mostrarEdicion_回填复核页面(sesion_会话.pdf_读取文档(id, tipo, archivo, ocr), model));
     }
+    // └─ D02 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
     @FunctionalInterface
     private interface Lectura_文件读取 {
@@ -91,6 +93,7 @@ public class ImportarWeb_导入 {
         return mostrarEdicion_回填复核页面(sesion_会话.revision_读取复核(null), model);
     }
 
+    // ┌─ D07a · 复核修正后的字段 | Validar los datos corregidos ───────────────────┐
     // 校验失败保留修改和来源 | Si hay errores, vuelve a mostrar los datos revisados y sus fuentes.
     @PostMapping("/revisar-pdf")
     public String revisarPdf_校验复核结果(@RequestParam("revision") String id,
@@ -101,6 +104,7 @@ public class ImportarWeb_导入 {
         model.addAttribute("fuentesPdf", previa.revision().pdf().fuentesPara_生成来源说明(datos));
         return mostrarPrevia_显示预览(previa, model);
     }
+    // └─ D07a · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 回填复核页面 | Muestra los datos, las fuentes y los errores de cada campo.
     private String mostrarEdicion_回填复核页面(RevisionPdf_文档复核 revision_复核信息, Model model_页面模型) {
@@ -124,12 +128,14 @@ public class ImportarWeb_导入 {
         return VISTA_视图名;
     }
 
+    // ┌─ D07c · 第一次确认发票内容 | Confirmar la importación ─────────────────────┐
     @PostMapping("/confirmar")
     public String confirmar_确认导入(@RequestParam("token") String token, RedirectAttributes flash) {
         int total = sesion_会话.confirmar_确认导入(token);
         flash.addFlashAttribute("mensaje", "Facturas importadas: " + total + ".");
         return "redirect:/facturas";
     }
+    // └─ D07c · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 复核或确认失败时回到导入页 | Vuelve al formulario si falla la revisión o la confirmación.
     @ExceptionHandler(IllegalArgumentException.class)

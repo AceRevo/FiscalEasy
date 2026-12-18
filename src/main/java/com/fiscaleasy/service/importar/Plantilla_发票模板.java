@@ -63,6 +63,7 @@ final class Plantilla_发票模板 {
         }
     }
 
+    // ┌─ D05 · 按模板读取 Excel | Leer las filas de la plantilla ──────────────────┐
     /*
      * 读取模板 | Convierte las filas no vacías en datos revisables.
      *     1. 先检查大小再解压工作簿 | Comprueba el tamaño antes de abrir el libro.
@@ -93,6 +94,7 @@ final class Plantilla_发票模板 {
             throw archivoInvalido_报告文件错误(ex_异常);
         }
     }
+    // └─ D05 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
     // 打开工作簿 | Traduce los errores de POI en un aviso para el usuario.
     private XSSFWorkbook abrir_打开工作簿(byte[] archivo_文件) {

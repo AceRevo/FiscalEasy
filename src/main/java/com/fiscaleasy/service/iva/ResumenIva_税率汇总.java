@@ -13,6 +13,7 @@ public record ResumenIva_税率汇总(int tipoIva,
         BigDecimal baseExpedida, BigDecimal ivaDevengado,
         BigDecimal baseRecibida, BigDecimal ivaDeducible) {
 
+    // ┌─ D13c · 销项税减可抵扣税额 | Restar el IVA deducible ──────────────────────┐
     // 计算合计 | Suma las cuotas de todas las filas del desglose.
     public static Totales_税额合计 totalizar_计算合计(List<ResumenIva_税率汇总> desglose_税率明细) {
         BigDecimal devengado_销项税 = BigDecimal.ZERO.setScale(2);
@@ -29,4 +30,5 @@ public record ResumenIva_税率汇总(int tipoIva,
         // 计算税额差 | Resta el IVA deducible del devengado.
         public BigDecimal resultado_计算税额差() { return devengado.subtract(deducible); }
     }
+    // └─ D13c · 结束 Fin ──────────────────────────────────────────────────────────┘
 }

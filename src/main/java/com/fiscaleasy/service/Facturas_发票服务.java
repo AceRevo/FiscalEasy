@@ -83,6 +83,7 @@ public class Facturas_发票服务 {
                 contribuyenteId_纳税人编号, LocalDate.of(ejercicio_年度, 1, 1), periodo_期间.fin());
     }
 
+    // ┌─ D09b · 找出待确认的发票 | Localizar las compras pendientes ───────────────┐
     // 检查抵扣确认 | Reúne las facturas pendientes para que el usuario pueda revisarlas.
     public void comprobarDeduccionesConfirmadas_检查抵扣确认(List<Factura_发票> facturas_发票列表) {
         var pendientes_待确认列表 = facturas_发票列表.stream().filter(Factura_发票::isDeduccionPendiente)
@@ -92,6 +93,7 @@ public class Facturas_发票服务 {
             throw new DeduccionPendiente_抵扣待确认(pendientes_待确认列表);
         }
     }
+    // └─ D09b · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 按编号查询 | Devuelve un valor opcional cuando el identificador puede no existir.
     public Optional<Factura_发票> obtenerPorId_按编号查询(Long id_编号) {
@@ -120,6 +122,7 @@ public class Facturas_发票服务 {
         return guardar_保存发票(factura_发票.getContribuyente().getId(), factura_发票);
     }
 
+    // ┌─ A01c · 保存时锁定纳税人 | Bloquear al titular al guardar ─────────────────┐
     @Transactional
     public Factura_发票 guardar_保存发票(Long titularId_纳税人编号, Factura_发票 factura_发票) {
         factura_发票.setContribuyente(contribuyentes_纳税人服务.bloquear_锁定纳税人(titularId_纳税人编号));
@@ -142,6 +145,7 @@ public class Facturas_发票服务 {
         }
         return guardarConTitularBloqueado_锁内查重保存(factura_发票);
     }
+    // └─ A01c · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 批量保存 | Guarda todas las facturas del lote en una transacción.
     @Transactional
@@ -153,6 +157,7 @@ public class Facturas_发票服务 {
         }
     }
 
+    // ┌─ A01d · 查重后写入数据库 | Guardar tras comprobar duplicados ──────────────┐
     // 锁内查重保存 | Comprueba la identidad de la factura antes de escribir en la base.
     private Factura_发票 guardarConTitularBloqueado_锁内查重保存(Factura_发票 factura_发票) {
         prepararParaGuardar_校验并计算(factura_发票);
@@ -162,7 +167,9 @@ public class Facturas_发票服务 {
         }
         return facturasRepo_发票仓库.save(factura_发票);
     }
+    // └─ A01d · 结束 Fin ──────────────────────────────────────────────────────────┘
 
+    // ┌─ A03 · 共用校验与计算规则 | Compartir la validación y el cálculo ──────────┐
     /*
      * 校验并计算 | Valida y calcula importes en memoria sin llamar al repositorio.
      *     1. 校验必要字段和金额 | Comprueba los campos obligatorios y los importes.
@@ -177,6 +184,7 @@ public class Facturas_发票服务 {
         factura_发票.setNifProveedor(Contribuyentes_纳税人服务.validarProveedor_校验供应商(
                 factura_发票.getTipo(), factura_发票.getNifProveedor()));
     }
+    // └─ A03 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
     // 判断是否重复 | Comprueba si ya existe otra factura del mismo emisor con ese número.
     public boolean estaDuplicada_判断是否重复(Long contribuyenteId_纳税人编号, Factura_发票 factura_发票) {
@@ -197,6 +205,7 @@ public class Facturas_发票服务 {
         });
     }
 
+    // ┌─ E01 · 拦截无效字段和税率 | Rechazar datos y tipos no válidos ─────────────┐
     // 校验基本字段 | Verifica el tipo, la identificación, la fecha, la contraparte y los importes.
     private String validarDatosBasicos_校验基本字段(Factura_发票 factura_发票) {
         if (!Factura_发票.TIPO_EXPEDIDA_开具类型.equals(factura_发票.getTipo())
@@ -222,7 +231,9 @@ public class Facturas_发票服务 {
         }
         return factura_发票.getNumero().trim();
     }
+    // └─ E01 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
+    // ┌─ D12 · 逐票算税并舍入 | Calcular y redondear cada cuota ───────────────────┐
     /*
      * 计算发票金额 | Redondea la cuota de cada factura antes de calcular la deducción.
      *     1. 将计税基础和税率保留两位小数 | Ajusta la base y el tipo a dos decimales.
@@ -252,7 +263,9 @@ public class Facturas_发票服务 {
         }
         factura_发票.setTotal(total_合计);
     }
+    // └─ D12 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
+    // ┌─ D10b · 区分空值和零 | Distinguir un dato vacío de un cero ────────────────┐
     /*
      * 确定抵扣比例 | Distingue la ausencia de porcentaje de una deducción confirmada del cero por ciento.
      *     1. 销票不产生进项抵扣 | Las ventas no generan una deducción de compras.
@@ -275,4 +288,5 @@ public class Facturas_发票服务 {
         }
         return porcentaje_百分比.setScale(2, RoundingMode.HALF_UP);
     }
+    // └─ D10b · 结束 Fin ──────────────────────────────────────────────────────────┘
 }

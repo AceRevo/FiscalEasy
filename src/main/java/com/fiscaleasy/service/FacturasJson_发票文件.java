@@ -23,12 +23,14 @@ import java.util.List;
 
 @Service
 public class FacturasJson_发票文件 {
+    // ┌─ T05 · 输入与输出对象 | Datos de entrada y resultado ──────────────────────┐
     // 发票输入 | Seis datos que acepta la API para calcular una factura.
     public record Entrada_发票输入(String numero, String tipo, LocalDate fecha, String contraparte,
             BigDecimal baseImponible, BigDecimal tipoIva) {}
 
     // 试算结果 | Número, cuota, total y estado de la deducción devueltos al cliente.
     public record Resultado_试算结果(String numero, BigDecimal cuotaIva, BigDecimal total, boolean deduccionPendiente) {}
+    // └─ T05 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
     // 样例资源 | Recurso elegido por la configuración del servidor.
     private final Resource archivo_样例资源;
@@ -38,6 +40,7 @@ public class FacturasJson_发票文件 {
 
     private final Facturas_发票服务 facturas_发票服务;
 
+    // ┌─ A04 · 服务器选择并打开文件 | Abrir el recurso configurado ────────────────┐
     // 从配置接收文件地址与依赖 | Recibe el recurso configurado y los servicios que lo procesan.
     public FacturasJson_发票文件(
             @Value("${fiscaleasy.facturas-json:classpath:datos/facturas.json}") Resource archivo_样例资源,
@@ -53,7 +56,9 @@ public class FacturasJson_发票文件 {
         return archivo_样例资源.isFile() ? Files.newInputStream(archivo_样例资源.getFile().toPath())
                 : archivo_样例资源.getInputStream();
     }
+    // └─ A04 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
+    // ┌─ T03b · 读取并校验 JSON 数组 | Leer y validar el array JSON ───────────────┐
     /*
      * 解析发票列表 | Lee el array JSON y valida cada entrada con las reglas de facturación.
      *     1. 打开资源并在离开时关闭流 | Abre el recurso y cierra el flujo al salir.
@@ -74,7 +79,9 @@ public class FacturasJson_发票文件 {
             throw new IllegalStateException("El archivo de facturas contiene datos incorrectos.", ex_异常);
         }
     }
+    // └─ T03b · 结束 Fin ──────────────────────────────────────────────────────────┘
 
+    // ┌─ T04b · 试算后直接返回 | Calcular sin guardar ─────────────────────────────┐
     /*
      * 试算发票 | Calcula la cuota y el total sin guardar la factura.
      *     1. 创建未入库的临时发票 | Construye una factura temporal sin titular persistente.
@@ -90,4 +97,5 @@ public class FacturasJson_发票文件 {
         return new Resultado_试算结果(factura_发票.getNumero(), factura_发票.getCuotaIva(),
                 factura_发票.getTotal(), factura_发票.isDeduccionPendiente());
     }
+    // └─ T04b · 结束 Fin ──────────────────────────────────────────────────────────┘
 }

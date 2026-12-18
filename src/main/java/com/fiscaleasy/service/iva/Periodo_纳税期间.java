@@ -24,6 +24,7 @@ public record Periodo_纳税期间(LocalDate inicio, LocalDate fin) {
         return fecha_日期.get(IsoFields.QUARTER_OF_YEAR);
     }
 
+    // ┌─ D11 · 确定季度起止日 | Delimitar el trimestre ────────────────────────────┐
     // 确定年度范围 | Valida el año y devuelve sus fechas extremas.
     public static Periodo_纳税期间 ejercicio_确定年度范围(int ejercicio_年度) {
         if (ejercicio_年度 < PRIMER_EJERCICIO_最早年度 || ejercicio_年度 > ULTIMO_EJERCICIO_最晚年度) {
@@ -46,4 +47,5 @@ public record Periodo_纳税期间(LocalDate inicio, LocalDate fin) {
         LocalDate inicio_开始日 = anual_全年.inicio().plusMonths((trimestre_季度 - 1) * 3L);
         return new Periodo_纳税期间(inicio_开始日, inicio_开始日.plusMonths(3).minusDays(1));
     }
+    // └─ D11 · 结束 Fin ───────────────────────────────────────────────────────────┘
 }

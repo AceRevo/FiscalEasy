@@ -9,6 +9,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.io.IOException;
 import java.util.NoSuchElementException;
 
+// ┌─ E02a · 网页提示和下载错误 | Avisos web y errores de descarga ─────────────┐
 // 网页和下载共用错误规则，REST 接口保留 JSON | La API conserva sus respuestas JSON.
 @ControllerAdvice(assignableTypes = {DeclaracionesWeb_申报.class, FacturasWeb_发票.class,
         ContribuyentesWeb_纳税人.class, ImportarWeb_导入.class, DescargasWeb_下载.class})
@@ -39,3 +40,4 @@ public class ErroresWeb_网页异常 {
         respuesta.getWriter().write(ex.getMessage());
     }
 }
+// └─ E02a · 结束 Fin ──────────────────────────────────────────────────────────┘

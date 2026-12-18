@@ -144,6 +144,7 @@ public class Importacion_发票导入 {
         }
     }
 
+    // ┌─ D08 · 整批保存并关联原件 | Guardar el lote con su original ───────────────┐
     /*
      * 确认导入 | Guarda el lote que el usuario ha revisado.
      *     1. 拦截空批次和有错误的行 | Rechaza los lotes vacíos o con errores.
@@ -179,6 +180,7 @@ public class Importacion_发票导入 {
             throw new IllegalStateException("SHA-256 no está disponible.", ex_异常);
         }
     }
+    // └─ D08 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
     // 校验供应商税号 | Añade el error fiscal a la fila sin perder los demás avisos.
     static String validarNif_校验供应商税号(String tipo_类型, String identificador_标识, List<String> errores_错误列表) {
@@ -190,6 +192,7 @@ public class Importacion_发票导入 {
         }
     }
 
+    // ┌─ D06 · 核对缺项和重复项 | Detectar errores y duplicados ───────────────────┐
     /*
      * 校验预览行 | Comprueba los campos y busca coincidencias en el lote y la base de datos.
      *     1. 先保留读取单元格时产生的错误 | Conserva los errores detectados durante la lectura.
@@ -224,6 +227,7 @@ public class Importacion_发票导入 {
                 fila_行.baseImponible(), fila_行.tipoIva(), fila_行.descripcion(),
                         fila_行.nifProveedor(), fila_行.origen(), List.copyOf(errores_错误列表));
     }
+    // └─ D06 · 结束 Fin ───────────────────────────────────────────────────────────┘
 
     // 导入预览 | Lote provisional que el usuario puede revisar.
     public record Vista_导入预览(Long contribuyenteId, String nombreContribuyente,

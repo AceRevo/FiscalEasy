@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+// ┌─ A02a · 发票实体与所属纳税人 | Entidad y relación con el titular ──────────┐
 // 映射到发票表 | Esta clase representa la tabla "factura" en la base de datos.
 @Entity(name = "Factura")
 @Table(name = "factura")
@@ -38,6 +39,7 @@ public class Factura_发票 {
     @ManyToOne
     @JoinColumn(name = "contribuyente_id", nullable = false)
     private Contribuyente_纳税人 contribuyente;
+// └─ A02a · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 类型 | Indica si la factura es de venta o de compra.
     @Column(nullable = false, length = 20)
@@ -165,6 +167,7 @@ public class Factura_发票 {
     public DocumentoImportado_导入原件 getDocumento() { return documento; }
     public String getOrigen() { return origen; }
 
+    // ┌─ A02b · 开票、收票与待确认状态 | Distinguir ventas y compras pendientes ───┐
     // 是否为销票 | Comprueba si la factura fue emitida por el titular.
     public boolean esExpedida_是否为销票() {
         return TIPO_EXPEDIDA_开具类型.equalsIgnoreCase(tipo);
@@ -185,6 +188,7 @@ public class Factura_发票 {
     public boolean isDeduccionPendiente() {
         return esRecibida_是否为收票() && !deduccionConfirmada;
     }
+    // └─ A02b · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 关联原件 | Guarda la referencia al documento y la ubicación de los datos.
     public void vincularOriginal_关联原件(DocumentoImportado_导入原件 documento_文档, String origen_来源) {
@@ -206,9 +210,11 @@ public class Factura_发票 {
                 ? normalizado_标准值.substring(2) : normalizado_标准值;
     }
 
+    // ┌─ D06a · 同号收票如何区分 | Comparar proveedores ───────────────────────────┐
     // 比较开票方 | Evita descartar un duplicado sin identificar a ambos emisores.
     public static boolean mismoEmisor_比较开票方(String primero_第一个, String segundo_第二个) {
         // 缺少任一方的税号时仍有重复的可能 | Sin identificación de una de las partes no se puede descartar el duplicado.
         return primero_第一个 == null || segundo_第二个 == null || primero_第一个.equals(segundo_第二个);
     }
+    // └─ D06a · 结束 Fin ──────────────────────────────────────────────────────────┘
 }

@@ -42,6 +42,7 @@ public class DescargasWeb_下载 {
         this.importacion_导入服务 = importacion;
     }
 
+    // ┌─ D17d · 统一下载响应 | Preparar la respuesta de descarga ──────────────────┐
     // 未指定文件名时在网页内展示 | Sin nombre se muestra la imagen en la página.
     private static ResponseEntity<byte[]> archivo_发送文件(String nombre, MediaType tipo, byte[] contenido) {
         var respuesta = ResponseEntity.ok().cacheControl(CacheControl.noStore())
@@ -52,7 +53,9 @@ public class DescargasWeb_下载 {
         }
         return respuesta.body(contenido);
     }
+    // └─ D17d · 结束 Fin ──────────────────────────────────────────────────────────┘
 
+    // ┌─ D16b · 网页预览和 PDF 入口 | Servir la imagen o el PDF ───────────────────┐
     // 预览与下载都要重查快照 | No se reutiliza una vista previa si han cambiado las facturas.
     @GetMapping("/declaraciones/preparacion/303.{formato:png|pdf}")
     public ResponseEntity<byte[]> vista303_预览申报(@RequestParam("id") Long id,
@@ -64,7 +67,9 @@ public class DescargasWeb_下载 {
         return archivo_发送文件(nombre, pdf ? MediaType.APPLICATION_PDF : MediaType.IMAGE_PNG,
                 Vista303_申报预览.generar_生成(datos, idioma.equals("zh"), pdf));
     }
+    // └─ D16b · 结束 Fin ──────────────────────────────────────────────────────────┘
 
+    // ┌─ D17c · 选择账簿或申报文件 | Elegir el libro o el fichero 303 ─────────────┐
     // 导出时重新核对快照。税号不放进 URL | Revalida el borrador y recibe los NIF por POST.
     @PostMapping("/declaraciones/aeat")
     public ResponseEntity<byte[]> aeat_下载税务文件(@RequestParam("id") Long id_编号,
@@ -84,6 +89,7 @@ public class DescargasWeb_下载 {
         String nombre_文件名 = prefijo_前缀 + "C" + copia_快照.datos().titular().replaceAll("[^\\p{L}0-9 ._-]", "_") + ".xlsx";
         return archivo_发送文件(nombre_文件名, XLSX, Aeat_税务导出.libros_生成账簿(lista_发票, campos_表单));
     }
+    // └─ D17c · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 导出准备包 | Descarga el libro generado a partir de la copia guardada.
     @GetMapping("/declaraciones/preparacion/xlsx")

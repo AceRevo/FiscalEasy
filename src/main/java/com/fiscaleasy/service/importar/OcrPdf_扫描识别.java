@@ -161,6 +161,7 @@ final class OcrPdf_扫描识别 {
         }
     }
 
+    // ┌─ D03c · 启动本机西语识别 | Ejecutar Tesseract en español ──────────────────┐
     // 启动识别程序 | Configura el idioma y conecta la entrada y la salida del proceso.
     private Process iniciarTesseract_启动识别程序() {
         try {
@@ -184,6 +185,7 @@ final class OcrPdf_扫描识别 {
                     "El OCR local no está disponible. Configura Tesseract o registra la factura manualmente.", ex_异常);
         }
     }
+    // └─ D03c · 结束 Fin ──────────────────────────────────────────────────────────┘
 
     // 启动读写线程 | Inicia una tarea auxiliar para una de las tuberías.
     private void iniciarTarea_启动读写线程(String nombre_名称, Runnable tarea_任务) {

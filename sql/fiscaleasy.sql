@@ -3,6 +3,7 @@ DROP DATABASE IF EXISTS fiscaleasy;
 CREATE DATABASE fiscaleasy CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE fiscaleasy;
 
+-- ┌─ A02c · 纳税人和原件表 | Titulares y documentos ───────────────────────────┐
 -- 纳税人是发票和申报记录的所属人 | Cada contribuyente es titular de sus facturas y declaraciones.
 CREATE TABLE contribuyente (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -23,7 +24,9 @@ CREATE TABLE documento_importado (
     contenido LONGBLOB NOT NULL,
     FOREIGN KEY (contribuyente_id) REFERENCES contribuyente(id) ON DELETE CASCADE
 );
+-- └─ A02c · 结束 Fin ──────────────────────────────────────────────────────────┘
 
+-- ┌─ A02d · 发票表与两条外键 | Facturas y sus claves externas ─────────────────┐
 -- 分别记录票面税额、可抵扣额和确认状态 | Separa la cuota, la parte deducible y su confirmación.
 CREATE TABLE factura (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -46,7 +49,9 @@ CREATE TABLE factura (
     FOREIGN KEY (contribuyente_id) REFERENCES contribuyente(id) ON DELETE CASCADE,
     CONSTRAINT fk_factura_documento FOREIGN KEY (documento_id) REFERENCES documento_importado(id) ON DELETE SET NULL
 );
+-- └─ A02d · 结束 Fin ──────────────────────────────────────────────────────────┘
 
+-- ┌─ A02e · 草稿与计算快照 | Borrador y datos del cálculo ─────────────────────┐
 -- 汇总金额与当时的计算明细一起保存 | Guarda los totales y el detalle del cálculo en el mismo borrador.
 CREATE TABLE declaracion (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -62,6 +67,7 @@ CREATE TABLE declaracion (
     preparacion LONGTEXT,
     FOREIGN KEY (contribuyente_id) REFERENCES contribuyente(id) ON DELETE CASCADE
 );
+-- └─ A02e · 结束 Fin ──────────────────────────────────────────────────────────┘
 
 -- 以下均为演示用数据 | Datos de prueba iniciales.
 INSERT INTO contribuyente (nif, nombre, actividad, regimen_fiscal, email) VALUES
