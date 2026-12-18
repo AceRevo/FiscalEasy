@@ -4,7 +4,13 @@
 
 Aplicación web sencilla en **Spring Boot + Spring Data JPA + Thymeleaf + MariaDB (XAMPP)** para la gestión de contribuyentes, facturas, cálculo trimestral del IVA y exportación de libros registro a Excel (`.xlsx`).
 
-La aplicación registra facturas manualmente o mediante importación revisada de XLSX y PDF. Los borradores vigentes del régimen general de 2026 permiten descargar libros de IVA y un fichero del modelo 303 para validar en la AEAT. FiscalEasy no presenta declaraciones.
+La aplicación registra facturas manualmente o mediante la importación de XLSX y PDF. Los borradores vigentes del régimen general de 2026 permiten descargar libros de IVA y un fichero del modelo 303 para validar en la AEAT. FiscalEasy no presenta declaraciones.
+
+## Probar la importación con [facturas ficticias](./ejemplos/)
+
+1. Crea `Estudio Aula` con el NIF de prueba `12345678Z` y la actividad `Diseño`. En **Facturas → Importar facturas**, sube [la venta A-001](./ejemplos/01-Diseno-A-001.xlsx). En **Revisar antes de guardar**, pulsa **Previsualizar** y confirma la importación.
+2. Sube [la compra B-001](./ejemplos/02-Papel-Aula-B-001.pdf) como **Recibida** y pulsa **Importar y calcular**. Elige **50 %**, marca la casilla de confirmación y pulsa **Guardar y calcular**. El borrador del cuarto trimestre de 2026 debe mostrar **18,37 €**.
+3. Para practicar el OCR con Tesseract, usa [la versión de dos páginas](./ejemplos/FiscalEasy-B-001.pdf) en lugar del PDF anterior. Es la misma compra. El [lote opcional de diez facturas](./ejemplos/Extra-3T-2026.xlsx) corresponde al tercer trimestre.
 
 ## Colaborar en la interfaz · 界面协作
 
@@ -97,7 +103,9 @@ Desde IntelliJ IDEA (panel Maven → `spring-boot:run`) o desde terminal con JDK
 
 ## 4. Importar facturas desde XLSX
 
-En **Facturas → Importar XLSX**, descarga la plantilla, selecciona un contribuyente y sube el archivo para previsualizarlo. La hoja `Facturas` admite hasta 200 filas de datos y el archivo hasta 1 MB.
+En **① Contribuyentes**, elige el titular. En **② Facturas → Importar facturas**, selecciona un PDF o un XLSX. **Importar y calcular** autoriza el registro de un lote válido de un solo trimestre y abre **③ IVA trimestral** con su borrador. Si hay avisos de OCR, datos incompletos, duplicados o varios trimestres, revisa el resultado. Confirma siempre la deducción de las compras.
+
+Para comprobar el archivo sin guardar, despliega **Revisar antes de guardar** y pulsa **Previsualizar**. Puedes descargar la plantilla en la misma pantalla. La hoja `Facturas` admite hasta 200 filas de datos y el archivo hasta 1 MB.
 
 | Columna | Qué introducir |
 | --- | --- |
@@ -134,7 +142,7 @@ En **IVA trimestral → Historial de borradores → Preparación · 303**, pulsa
 
 **ES** muestra la interfaz y el PDF en español. **ES + ZH** añade notas en chino después del texto en español. El navegador recuerda la selección. Los datos originales, el fichero `.303` y los libros de Excel conservan su formato.
 
-Abre el borrador vigente en el historial. Solo se admiten operaciones interiores corrientes en régimen general trimestral al 4 %, 10 % o 21 %, con deducción en el trimestre de expedición. Los datos adicionales se utilizan solo en la descarga.
+El borrador se abre al calcularlo. Pulsa **Ver Modelo 303** o despliega **Revisión manual** para consultar el detalle y descargar el Excel. Los anteriores se encuentran en **Historial de borradores**. Solo se admiten operaciones interiores corrientes en régimen general trimestral al 4 %, 10 % o 21 %, con deducción en el trimestre de expedición. Los datos adicionales se utilizan solo en la descarga.
 
 - **Libros AEAT XLSX**. Confirma la actividad única (A03, A04 o A05 y epígrafe IAE), los NIF españoles y las fechas reales de recepción. Para facturas F1, operación en la fecha de expedición, sin recargo ni inversión del sujeto pasivo. El fichero conserva las tres filas de cabeceras de la [plantilla de la AEAT](https://sede.agenciatributaria.gob.es/Sede/iva/libros-registro.html) y acumula desde enero. Compruébalo con el [validador de libros](https://www2.agenciatributaria.gob.es/wlpl/PACM-SERV/validarLLRs.html).
 - **Archivo .303 para la AEAT**. Indica el NIF del desarrollador del programa y verifica las condiciones antes de descargar el [formato 2026 v1.01](https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_300_399/archivos_26/DR303e26v101.xlsx). Solo declaración ordinaria, 100 % Estado, obligación de presentar el 390, sin SII, bienes de inversión, saldos previos ni ajustes. Resultado a ingresar sin domiciliación, a compensar o cero. Comprueba los datos censales y los avisos en el [simulador 303](https://www2.agenciatributaria.gob.es/wlpl/A303-FWME/E2026/OPEN/index.zul) mediante **Importar → Validar**.

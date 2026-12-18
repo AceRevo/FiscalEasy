@@ -11,6 +11,7 @@ import com.fiscaleasy.service.importar.DatosPdf_复核数据;
 import com.fiscaleasy.service.importar.SesionImportacion_导入会话;
 import com.fiscaleasy.service.importar.SesionImportacion_导入会话.Previa_预览;
 import com.fiscaleasy.service.importar.SesionImportacion_导入会话.RevisionPdf_文档复核;
+import com.fiscaleasy.service.iva.Periodo_纳税期间;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -24,6 +25,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
+import java.util.Locale;
 import java.util.Map;
 
 @Controller
@@ -34,17 +36,61 @@ public class ImportarWeb_导入 {
     private final Contribuyentes_纳税人服务 contribuyentes_纳税人服务;
     private final SesionImportacion_导入会话 sesion_会话;
 
-    public ImportarWeb_导入(Contribuyentes_纳税人服务 contribuyentes_纳税人服务,
+    private final BorradorWeb_草稿跳转 borrador;
+
+    public ImportarWeb_导入(BorradorWeb_草稿跳转 borrador,
+            Contribuyentes_纳税人服务 contribuyentes_纳税人服务,
             SesionImportacion_导入会话 sesion_会话) {
+        this.borrador = borrador;
         this.contribuyentes_纳税人服务 = contribuyentes_纳税人服务;
         this.sesion_会话 = sesion_会话;
     }
 
     // 显示导入页 | Carga los titulares disponibles para la importación.
     @GetMapping
-    public String formulario_显示导入页(Model model_页面模型) {
+    public String formulario_显示导入页(@RequestParam(name = "contribuyenteId", required = false) Long titular,
+            Model model_页面模型) {
+        model_页面模型.addAttribute("contribuyenteId", titular);
         model_页面模型.addAttribute("contribuyentes", contribuyentes_纳税人服务.obtenerTodos_查询全部());
         return VISTA_视图名;
+    }
+
+    // 自动模式也走原有的查重、单次确认码和事务 | Solo se confirma un lote válido y sin avisos.
+    @PostMapping(value = "/procesar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public String procesar_按文件导入(@RequestParam("contribuyenteId") Long id,
+            @RequestParam("archivo") MultipartFile archivo,
+            @RequestParam(name = "tipo", defaultValue = "") String tipo,
+            @RequestParam(name = "usarOcr", defaultValue = "false") boolean ocr,
+            @RequestParam(name = "automatico", defaultValue = "false") boolean automatico,
+            Model model, RedirectAttributes flash) {
+        boolean pdf = String.valueOf(archivo.getOriginalFilename()).toLowerCase(Locale.ROOT).endsWith(".pdf");
+        if (!automatico) return pdf ? previsualizarPdf_预览文档(id, tipo, archivo, ocr, model)
+                : previsualizar_预览表格(id, archivo, model);
+
+        if (pdf) model.addAttribute("tipoPdf", tipo);
+        return previsualizar_处理上传(id, model, () -> {
+            Previa_预览 previa;
+            if (pdf) {
+                var revision = sesion_会话.pdf_读取文档(id, tipo, archivo, ocr);
+                if (!revision.pdf().avisos().isEmpty()) return mostrarEdicion_回填复核页面(revision, model);
+                previa = sesion_会话.revisar_复核文档(revision.id(), revision.datos());
+                if (previa.token() == null) return mostrarEdicion_回填复核页面(previa.revision(), model);
+            } else {
+                previa = sesion_会话.tabla_预览表格(id, archivo);
+                model.addAttribute("fuentesPdf", Map.of());
+                if (previa.token() == null) return mostrarPrevia_显示预览(previa, model);
+            }
+            // 跨季时让用户选择申报期间 | No elijas un trimestre arbitrario para un lote mixto.
+            var filas = previa.vista().filas();
+            var fecha = filas.get(0).fecha();
+            var periodo = Periodo_纳税期间.trimestre_确定季度范围(fecha.getYear(), Periodo_纳税期间.trimestreDe_计算所属季度(fecha));
+            if (filas.stream().anyMatch(f -> f.fecha().isBefore(periodo.inicio()) || f.fecha().isAfter(periodo.fin()))) {
+                model.addAttribute("variosTrimestres", true);
+                return mostrarPrevia_显示预览(previa, model);
+            }
+            confirmar_确认导入(previa.token(), flash);
+            return borrador.abrir_打开草稿(id, fecha, flash);
+        });
     }
 
     // 上传时保留表单选择 | Conserva las opciones de la carga si la lectura falla.
@@ -84,7 +130,7 @@ public class ImportarWeb_导入 {
             model_页面模型.addAttribute("error", model_页面模型.containsAttribute("tipoPdf")
                     ? "No se pudo leer el PDF subido." : "No se pudo leer el archivo subido.");
         }
-        return formulario_显示导入页(model_页面模型);
+        return formulario_显示导入页(id, model_页面模型);
     }
 
     // 继续复核 | Recupera la revisión pendiente sin volver a subir el fichero.
@@ -97,9 +143,14 @@ public class ImportarWeb_导入 {
     // 校验失败保留修改和来源 | Si hay errores, vuelve a mostrar los datos revisados y sus fuentes.
     @PostMapping("/revisar-pdf")
     public String revisarPdf_校验复核结果(@RequestParam("revision") String id,
-            @ModelAttribute DatosPdf_复核数据 datos, Model model) {
+            @ModelAttribute DatosPdf_复核数据 datos, Model model,
+            @RequestParam(name = "automatico", defaultValue = "false") boolean automatico, RedirectAttributes flash) {
         var previa = sesion_会话.revisar_复核文档(id, datos);
         if (previa.token() == null) return mostrarEdicion_回填复核页面(previa.revision(), model);
+        if (automatico) {
+            confirmar_确认导入(previa.token(), flash);
+            return borrador.abrir_打开草稿(previa.vista().contribuyenteId(), previa.vista().filas().get(0).fecha(), flash);
+        }
         model.addAttribute("origenPdf", true);
         model.addAttribute("fuentesPdf", previa.revision().pdf().fuentesPara_生成来源说明(datos));
         return mostrarPrevia_显示预览(previa, model);

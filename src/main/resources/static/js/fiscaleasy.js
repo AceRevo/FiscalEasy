@@ -29,8 +29,10 @@
 
         const updateFacturaForm = () => {
             const esRecibida = tipoInput.value === "RECIBIDA";
-            if (deductionBox) deductionBox.classList.toggle("is-disabled", !esRecibida);
+            if (deductionBox) deductionBox.hidden = !esRecibida;
+            document.getElementById("campo-porcentaje").hidden = nifInput.parentElement.hidden = !esRecibida;
             const confirmada = esRecibida && confInput?.checked;
+            tipoInput.form.elements.calcular.disabled = esRecibida && !confirmada;
             if (pctInput) {
                 pctInput.disabled = !esRecibida;
                 pctInput.required = confirmada;
@@ -57,6 +59,11 @@
             preview.hidden = false;
         };
 
+        // 快选只填比例，用户仍须勾选确认 | Los atajos no confirman la deducción.
+        document.querySelectorAll(".porcentaje button").forEach(btn => btn.addEventListener("click", () => {
+            pctInput.value = btn.value;
+            pctInput.dispatchEvent(new Event("input", {bubbles: true}));
+        }));
         [tipoInput, baseInput, ivaInput, pctInput, confInput].filter(Boolean).forEach((el) => {
             el.addEventListener("input", updateFacturaForm);
             el.addEventListener("change", updateFacturaForm);
@@ -65,16 +72,36 @@
         updateFacturaForm();
     }
 
-    // 3. Indicador de carga al procesar PDF/OCR o XLSX
-    document.querySelectorAll('form[action*="/facturas/importar/previsualizar"]').forEach((form) => {
-        form.addEventListener("submit", () => {
-            const btn = form.querySelector('button[type="submit"]');
-            if (btn) {
-                btn.disabled = true;
-                btn.textContent = traducir("Procesando documento...");
+    // 根据文件显示必填项，不替用户选择票据方向 | Solo el PDF necesita indicar el tipo.
+    const archivo = document.getElementById("archivo");
+    if (archivo) {
+        const tipo = document.getElementById("tipoPdf");
+        const ocr = document.getElementById("opcionOcr");
+        const manual = archivo.form.querySelector("details");
+        const automatico = archivo.form.querySelector("[name=automatico]");
+        const actualizar = () => {
+            automatico.disabled = automatico.parentElement.hidden = manual.open;
+            const pdf = archivo.files[0]?.name.toLowerCase().endsWith(".pdf");
+            tipo.hidden = tipo.disabled = ocr.hidden = !pdf;
+            tipo.querySelectorAll("input").forEach(input => input.required = !!pdf);
+        };
+        manual.addEventListener("toggle", actualizar);
+        archivo.addEventListener("change", actualizar);
+        window.addEventListener("pageshow", actualizar);
+        actualizar();
+        // 保留提交按钮的值 | No desactivar el botón que indica si se autoriza el guardado.
+        archivo.form.addEventListener("submit", e => {
+            if (archivo.form.hasAttribute("aria-busy")) return e.preventDefault();
+            archivo.form.setAttribute("aria-busy", "true");
+            archivo.form.querySelector("[role=status]").hidden = false;
+        });
+        window.addEventListener("pageshow", e => {
+            if (e.persisted) {
+                archivo.form.removeAttribute("aria-busy");
+                archivo.form.querySelector("[role=status]").hidden = true;
             }
         });
-    });
+    }
 
     // 4. Escala dinámica de las barras cápsula en IVA trimestral
     const capsuleChart = document.getElementById("iva-capsule-chart");

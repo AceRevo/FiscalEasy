@@ -8,64 +8,42 @@
     <header class="page-heading">
         <div>
             <h1>Importar facturas</h1>
-            <p th:if="${subir}">Sube un XLSX o un PDF. Revisa los datos antes de guardar.</p>
+            <p th:if="${subir}">Elige un archivo. Si hay dudas, te pediremos que lo revises.</p>
         </div>
         <a class="button" th:unless="${subir}" th:href="@{/facturas/importar}">Subir otro archivo</a>
-        <a class="button" th:if="${subir}" th:href="@{/facturas}">Ver facturas</a>
+        <a class="button" th:if="${subir}" th:href="${contribuyenteId == null} ? @{/facturas} : @{/facturas(contribuyenteId=${contribuyenteId})}">Ver facturas</a>
     </header>
     <div th:if="${error}" class="alert danger" role="alert" th:text="${error}"></div>
     <p class="alert warning" th:if="${subir and #lists.isEmpty(contribuyentes)}">
         <a th:href="@{/contribuyentes} + '#formulario-contribuyente'">Registra un contribuyente</a> para empezar.
     </p>
-    <div class="two-panels" th:if="${subir and !#lists.isEmpty(contribuyentes)}">
-        <!--/* 按固定列顺序读取表格 | La plantilla utiliza un orden fijo de columnas. */-->
-        <section class="panel padded import-panel" aria-labelledby="carga-xlsx">
-            <h2 id="carga-xlsx">Lote XLSX</h2>
-            <p class="panel-intro">Rellena la plantilla para un solo contribuyente. Hasta 200 filas y 1 MB.</p>
-            <a th:href="@{/facturas/importar/plantilla}">Descargar plantilla XLSX</a>
-            <form th:action="@{/facturas/importar/previsualizar}"
-                method="post" enctype="multipart/form-data" class="fields">
-                <div th:replace="~{fragments/comunes_共用片段 :: titular('contribuyenteId', true, 'Selecciona')}"></div>
-                <div class="full">
-                    <label for="archivo">Archivo XLSX</label>
-                    <input id="archivo" name="archivo" type="file" accept=".xlsx" required>
-                </div>
-                <div class="full actions">
-                    <button type="submit">Previsualizar</button>
-                </div>
-            </form>
-        </section>
-
-        <!--/* 选择发票类型以及是否强制识别 | Permite elegir el tipo de factura y forzar el OCR. */-->
-        <section class="panel padded import-panel" aria-labelledby="carga-pdf">
-            <h2 id="carga-pdf">Factura en PDF</h2>
-            <p class="panel-intro">Una factura de hasta 5 páginas y 1 MB. OCR en español para páginas escaneadas.</p>
-            <form th:action="@{/facturas/importar/previsualizar-pdf}" method="post" enctype="multipart/form-data"
-                class="fields">
-                <div th:replace="~{fragments/comunes_共用片段 :: titular('contribuyentePdf', true, 'Selecciona')}"></div>
-                <div>
-                    <label for="tipoPdf">Tipo</label>
-                    <select id="tipoPdf" name="tipo" required>
-                        <option value="">Selecciona</option>
-                        <option value="EXPEDIDA" th:selected="${tipoPdf == 'EXPEDIDA'}">Expedida</option>
-                        <option value="RECIBIDA" th:selected="${tipoPdf == 'RECIBIDA'}">Recibida</option>
-                    </select>
-                </div>
-                <div class="full">
-                    <label for="archivoPdf">Archivo PDF</label>
-                    <input id="archivoPdf" name="archivo" type="file" accept=".pdf" required>
-                </div>
-                <div class="full">
-                    <input id="usarOcr" name="usarOcr" type="checkbox" value="true"
-                        th:checked="${usarOcr == true}">
-                    <label class="check" for="usarOcr">Usar OCR aunque el PDF tenga texto</label>
-                </div>
-                <div class="full actions">
-                    <button type="submit">Leer PDF</button>
-                </div>
-            </form>
-        </section>
-    </div>
+    <!--/* 一份表单，只有明确选择自动导入才直接保存 | La vista previa nunca guarda por sí sola. */-->
+    <form th:if="${subir and !#lists.isEmpty(contribuyentes)}" class="panel padded upload"
+          th:action="@{/facturas/importar/procesar}" method="post" enctype="multipart/form-data">
+        <div th:replace="~{fragments/comunes_共用片段 :: titular('contribuyenteId', true, ${#lists.size(contribuyentes) == 1 ? null : 'Selecciona'})}"></div>
+        <div>
+            <label for="archivo">PDF o Excel (.xlsx)</label>
+            <input id="archivo" name="archivo" type="file" accept=".xlsx,.pdf" required>
+            <small>1 MB · PDF de hasta 5 páginas o Excel de hasta 200 filas.</small>
+        </div>
+        <fieldset id="tipoPdf">
+            <legend>Tipo de factura PDF</legend>
+            <label><input type="radio" name="tipo" value="EXPEDIDA" th:checked="${tipoPdf == 'EXPEDIDA'}"> Expedida</label>
+            <label><input type="radio" name="tipo" value="RECIBIDA" th:checked="${tipoPdf == 'RECIBIDA'}"> Recibida</label>
+        </fieldset>
+        <div>
+            <button type="submit" name="automatico" value="true">Importar y calcular</button>
+            <p class="panel-intro">Guarda las facturas válidas del mismo trimestre y abre el borrador. Las compras requieren confirmar la deducción.</p>
+        </div>
+        <details class="optional">
+            <summary>Revisar antes de guardar</summary>
+            <label class="check" id="opcionOcr"><input id="usarOcr" name="usarOcr" type="checkbox" value="true"
+                    th:checked="${usarOcr == true}"> Usar OCR aunque el PDF tenga texto</label>
+            <button class="button" type="submit">Previsualizar</button>
+        </details>
+        <p role="status" hidden>Procesando documento...</p>
+        <a th:href="@{/facturas/importar/plantilla}">Descargar plantilla XLSX</a>
+    </form>
 
     <!--/* 用户可以对照字段来源修改识别结果 | Permite corregir las propuestas consultando la procedencia. */-->
     <section th:if="${revision != null}" class="panel padded" aria-labelledby="revision-titulo">
@@ -118,12 +96,14 @@
                 <small th:text="${fuentesPdf['nifProveedor']}"></small>
             </div>
             <div class="full actions">
-                <button type="submit">Validar datos del PDF</button>
+                <button type="submit" name="automatico" value="true">Confirmar e importar</button>
+                <button type="submit" class="button">Validar datos del PDF</button>
             </div>
         </form>
     </section>
 
     <!--/* 只有通过校验的预览才显示确认按钮 | Solo una vista válida ofrece el botón de confirmación. */-->
+    <p class="alert warning" th:if="${variosTrimestres}">Hay varios trimestres. Confirma la importación y elige cuál calcular.</p>
     <section th:if="${filas != null}" class="panel" aria-labelledby="preview-titulo">
         <header class="panel-heading">
             <div>

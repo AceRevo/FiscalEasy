@@ -17,123 +17,28 @@
     <button type="button" data-lang="zh" aria-pressed="false" title="Español con notas en chino">ES + ZH</button>
 </div>
 <!--/* 标记当前栏目以便键盘和读屏用户定位 | Identifica la sección activa y permite saltar al contenido. */-->
-<div th:fragment="barra(activa)">
+<div th:fragment="barra(activa)" class="app-nav">
     <a class="skip-link" href="#principal">Ir al contenido</a>
 
-    <!-- Cabecera compacta móvil -->
-    <header class="mobile-app-bar" aria-label="Cabecera móvil">
-        <a class="mobile-brand" th:href="@{/contribuyentes}">
-            <span class="brand-mark brand-mark-light" aria-hidden="true">F</span>
-            <span class="brand-text">
-                <span>FiscalEasy</span>
-                <small>Modelo 303 · IVA</small>
-            </span>
-        </a>
-        <div th:replace="~{:: idioma}"></div>
-    </header>
-
-    <!-- Sidebar flotante escritorio -->
-    <aside class="workspace-nav" id="barra-navegacion">
-        <div class="workspace-nav-top">
-            <a class="workspace-brand" th:href="@{/contribuyentes}">
-                <span class="brand-mark" aria-hidden="true">F</span>
-                <span class="brand-text">
-                    <span>FiscalEasy</span>
-                    <small class="brand-sub">Área fiscal</small>
-                </span>
+    <!--/* 三步共用同一行导航，导入也属于录票 | La importación forma parte del paso de facturas. */-->
+    <header class="app-bar">
+        <a class="brand" th:href="@{/contribuyentes}"><span aria-hidden="true">F</span> FiscalEasy</a>
+        <nav class="steps" aria-label="Navegación principal"
+             th:with="titular=${preparacion != null ? preparacion.borrador.contribuyente.id : (facturaEditar != null ? facturaEditar.contribuyente.id : contribuyenteId)}">
+            <a th:attr="aria-current=${activa == 'contribuyentes' ? 'step' : null}" th:href="@{/contribuyentes}">
+                <b class="step">1</b><span>Contribuyentes</span>
             </a>
-        </div>
-
-        <div class="sidebar-summary" aria-hidden="true">
-            <span class="sidebar-summary-label">Exportación AEAT</span>
-            <strong class="sidebar-summary-value">Modelo 303 · 2026</strong>
-            <span class="sidebar-summary-meta"><span class="nav-dot"></span> Régimen general</span>
-        </div>
-
-        <nav class="workspace-menu" id="workspace-menu" aria-label="Navegación principal">
-            <span class="menu-section-label">Gestión</span>
-            <a th:attr="aria-current=${activa == 'contribuyentes' ? 'page' : null}" th:href="@{/contribuyentes}">
-                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="9" cy="7" r="4"></circle>
-                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
-                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                </svg>
-                <span>Contribuyentes</span>
+            <a th:attr="aria-current=${activa == 'facturas' or activa == 'importar' ? 'step' : null}"
+               th:href="${titular == null} ? @{/facturas} : @{/facturas(contribuyenteId=${titular})}">
+                <b class="step">2</b><span>Facturas</span>
             </a>
-            <a th:attr="aria-current=${activa == 'facturas' ? 'page' : null}" th:href="@{/facturas}">
-                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                    <polyline points="14 2 14 8 20 8"></polyline>
-                    <line x1="8" y1="13" x2="16" y2="13"></line>
-                    <line x1="8" y1="17" x2="13" y2="17"></line>
-                </svg>
-                <span>Facturas</span>
-            </a>
-            <a th:attr="aria-current=${activa == 'importar' ? 'page' : null}" th:href="@{/facturas/importar}">
-                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="17 8 12 3 7 8"></polyline>
-                    <line x1="12" y1="3" x2="12" y2="15"></line>
-                </svg>
-                <span>Importar</span>
-            </a>
-
-            <span class="menu-section-label">Impuestos</span>
-            <a th:attr="aria-current=${activa == 'declaraciones' ? 'page' : null}" th:href="@{/declaraciones}">
-                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <line x1="18" y1="20" x2="18" y2="10"></line>
-                    <line x1="12" y1="20" x2="12" y2="4"></line>
-                    <line x1="6" y1="20" x2="6" y2="14"></line>
-                </svg>
-                <span>IVA trimestral</span>
+            <a th:attr="aria-current=${activa == 'declaraciones' ? 'step' : null}"
+               th:href="${titular == null} ? @{/declaraciones} : @{/declaraciones(contribuyenteId=${titular},ejercicio=${preparacion != null ? preparacion.borrador.ejercicio : ejercicio},trimestre=${preparacion != null ? preparacion.borrador.trimestre : trimestre})}">
+                <b class="step">3</b><span>IVA trimestral</span>
             </a>
         </nav>
-
-        <div class="workspace-nav-footer" th:insert="~{:: idioma}"></div>
-    </aside>
-
-    <!-- Barra inferior flotante en móvil/tablet -->
-    <nav class="mobile-bottom-nav" aria-label="Navegación inferior móvil">
-        <a th:attr="aria-current=${activa == 'contribuyentes' ? 'page' : null}" th:href="@{/contribuyentes}">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-                <circle cx="9" cy="7" r="4"></circle>
-            </svg>
-            <span>Titulares</span>
-        </a>
-        <a th:attr="aria-current=${activa == 'facturas' ? 'page' : null}" th:href="@{/facturas}">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-            </svg>
-            <span>Facturas</span>
-        </a>
-        <a th:attr="aria-current=${activa == 'importar' ? 'page' : null}" th:href="@{/facturas/importar}">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="17 8 12 3 7 8"></polyline>
-                <line x1="12" y1="3" x2="12" y2="15"></line>
-            </svg>
-            <span>Importar</span>
-        </a>
-        <a th:attr="aria-current=${activa == 'declaraciones' ? 'page' : null}" th:href="@{/declaraciones}">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="18" y1="20" x2="18" y2="10"></line>
-                <line x1="12" y1="20" x2="12" y2="4"></line>
-                <line x1="6" y1="20" x2="6" y2="14"></line>
-            </svg>
-            <span>IVA 303</span>
-        </a>
-    </nav>
+        <div th:replace="~{:: idioma}"></div>
+    </header>
 </div>
 </body>
 </html>

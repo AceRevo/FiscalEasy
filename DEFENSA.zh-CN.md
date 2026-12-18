@@ -43,7 +43,7 @@
 | A-001 · 2026-11-02 | 开票 Expedida · Cliente | 100.00 × 21% = 21.00 | 121.00 |
 | B-001 · 2026-11-03 | 收票 Recibida · Proveedor | 25.00 × 21% = 5.25 | 30.25 |
 
-进入 `IVA trimestral`（季度增值税），选 2026 年第 4 季度，点击 `Calcular borrador`。系统会提示 B-001 待确认。回到该票点 `Editar`，在 `% Deducible` 填 `50`，勾选确认并保存。
+进入 `IVA trimestral`（季度增值税），选 2026 年第 4 季度，点击 `Calcular borrador`。若只剩 B-001 待确认，系统会打开这张票。选 `50 %`，勾选确认，点 `Guardar y calcular` 就能看草稿。
 
 > 收票合计 30.25 欧元，其中 25.00 是不含税金额，5.25 才是 IVA。按演示比例计算，5.25 × 50% = 2.625，四舍五入为 2.63。季度差额为 **21.00 − 2.63 = 18.37 欧元**。
 
@@ -53,7 +53,7 @@
 
 ### 试算、保存和导出有什么区别
 
-`Ver desglose` 只查看按税率分组的试算。`Calcular borrador` 通过 POST 保存一份新草稿。打开历史记录中的 `Preparación · 303`，能看到已填好的 303 草稿、逐票明细、待核对项和规则。两种账簿从年初累计，准备包和 303 只看当季。
+`Ver desglose` 只查看按税率分组的试算。`Calcular borrador` 通过 POST 保存一份新草稿。生成后自动打开草稿，点 `Ver Modelo 303` 看表单。展开 `Revisión manual` 看逐票明细、待核对项和规则。两种账簿从年初累计，准备包和 303 只看当季。
 
 | 文件 | 取数范围 | 用途 |
 |---|---|---|
@@ -158,11 +158,11 @@ Jackson 把 JSON 读成六个字段的 Java 对象，叫反序列化。服务创
 
 ### 导入时为什么要确认两次
 
-**第一次确认的是发票内容。** 在 `Importar` 里，Apache POI 读取固定模板 XLSX，PDFBox 提取 PDF 文字，扫描页调用本机 Tesseract。一个 PDF 对应一张发票，最多五页。预览标出缺项、来源行或页码，PDF 识别冲突可以手工修正。
+**第一次确认的是发票内容。** 在 ② `Facturas → Importar facturas` 里，Apache POI 读取固定模板 XLSX，PDFBox 提取 PDF 文字，扫描页调用本机 Tesseract。一个 PDF 对应一张发票，最多五页。预览标出缺项、来源行或页码，PDF 识别冲突可以手工修正。
 
 [导入服务](src/main/java/com/fiscaleasy/service/importar/Importacion_发票导入.java)检查文件内及库内的重复项。对同一纳税人，开票按票号查重，忽略大小写。同号收票要同时保留，必须有两个不同的供应商税号。
 
-[导入会话](src/main/java/com/fiscaleasy/service/importar/SesionImportacion_导入会话.java)用 `@SessionScope` 隔离不同浏览器的预览。用户确认后，服务器核对确认码，在事务中锁定纳税人，再次查重并保存发票和原件。即使两人同时操作，也能防止重复入账。中途出错会回滚，避免只保存半批。
+[导入会话](src/main/java/com/fiscaleasy/service/importar/SesionImportacion_导入会话.java)用 `@SessionScope` 隔离不同浏览器的预览。点 `Importar y calcular` 后，同季且无异常的文件可以直接入账。想先核对就展开 `Revisar antes de guardar`，预览后再确认。两条路径都会在服务器上核对一次性确认码，在事务中锁定纳税人，再次查重并保存发票和原件。即使两人同时操作，也能防止重复入账。中途出错会回滚，避免只保存半批。
 
 **第二次确认的是抵扣比例。** 发票识别正确，也不能据此推断支出能抵扣多少。[申报服务](src/main/java/com/fiscaleasy/service/Declaraciones_申报服务.java)遇到未确认收票会将待处理的票号交给页面，空季度也不生成草稿。手工票缺原件则列入核对提示，仍可参与内部计算。
 

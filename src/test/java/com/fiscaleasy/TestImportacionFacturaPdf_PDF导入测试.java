@@ -385,6 +385,28 @@ class TestImportacionFacturaPdf_PDF导入测试 {
                 "Titular PDF", "Diseño", null)).getId();
     }
 
+    // 缺项先核对，收票仍须确认抵扣 | Revisar omisiones y no deducir una compra por defecto.
+    @Test
+    void automatico_自动导入与抵扣() throws Exception {
+        Long titular = titular_创建测试纳税人();
+        for (boolean completa : new boolean[]{false, true}) {
+            byte[] pdf = pdf_生成单页文档(1, false, "Número de factura: AUTO-PDF", "Fecha de emisión: 03/11/2026",
+                    "Proveedor: Papel Aula", "Base imponible: 25,00 EUR", completa ? "IVA: 21%" : "Sin cuota");
+            var resultado = mvc_模拟客户端.perform(multipart(RUTA_路径 + "/procesar")
+                    .file(new MockMultipartFile("archivo", "prueba.pdf", "application/pdf", pdf))
+                    .param("contribuyenteId", titular.toString()).param("tipo", "RECIBIDA").param("automatico", "true"));
+            if (!completa) {
+                resultado.andExpect(model().attributeExists("revision")).andExpect(model().attributeDoesNotExist("token"));
+                assertThat(facturas_发票服务.obtenerPorContribuyente_按纳税人查询(titular)).isEmpty();
+            } else {
+                resultado.andExpect(redirectedUrlPattern("/facturas/editar?id=*"));
+                assertThat(facturas_发票服务.obtenerPorContribuyente_按纳税人查询(titular))
+                        .singleElement().matches(f -> f.isDeduccionPendiente());
+                assertThat(declaraciones_申报服务.obtenerPorContribuyente_按纳税人查询(titular)).isEmpty();
+            }
+        }
+    }
+
     // 生成单页文档 | Prepara una factura de prueba en PDF.
     private byte[] pdf_生成单页文档(int paginas_页面列表, boolean protegido_加密文件,
             String... lineas_行列表) throws IOException {

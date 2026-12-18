@@ -300,6 +300,41 @@ class TestImportacionFacturas_表格导入测试 {
                 "Titular importación", "Diseño", null)).getId();
     }
 
+    // 预览不写入，自动模式按票据日期打开草稿，重复提交也只存一张 | Solo el botón automático guarda.
+    @Test
+    void automatico_自动入账与查重() throws Exception {
+        Long titular = titular_创建测试纳税人();
+        byte[] datos = xlsx_生成表格样例(venta_构造销票行("AUTO-1"));
+        var archivo = new MockMultipartFile("archivo", "prueba.xlsx", null, datos);
+        mvc_模拟客户端.perform(multipart(RUTA_路径 + "/procesar").file(archivo).param("contribuyenteId", titular.toString()))
+                .andExpect(model().attributeExists("token"));
+        assertThat(facturas_发票服务.obtenerPorContribuyente_按纳税人查询(titular)).isEmpty();
+        mvc_模拟客户端.perform(multipart(RUTA_路径 + "/procesar").file(archivo).param("contribuyenteId", titular.toString())
+                .param("automatico", "true")).andExpect(redirectedUrlPattern("/declaraciones/preparacion?id=*"));
+        mvc_模拟客户端.perform(multipart(RUTA_路径 + "/procesar").file(archivo).param("contribuyenteId", titular.toString())
+                .param("automatico", "true")).andExpect(model().attributeDoesNotExist("token"))
+                .andExpect(content().string(containsString("Ya existe en FiscalEasy")));
+        assertThat(facturas_发票服务.obtenerPorContribuyente_按纳税人查询(titular)).hasSize(1);
+        var borradores = declaraciones_申报服务.obtenerPorContribuyente_按纳税人查询(titular);
+        assertThat(borradores).hasSize(1);
+        assertThat(borradores.get(0).getTrimestre()).isEqualTo(1);
+        assertThat(borradores.get(0).getResultado()).isEqualByComparingTo("21.00");
+    }
+
+    // 跨季时保留预览 | Un lote de dos trimestres necesita revisión.
+    @Test
+    void periodos_跨季预览() throws Exception {
+        Long titular = titular_创建测试纳税人();
+        var otra = venta_构造销票行("SEGUNDA");
+        otra[2] = "2026-04-01";
+        mvc_模拟客户端.perform(multipart(RUTA_路径 + "/procesar")
+                .file(new MockMultipartFile("archivo", "prueba.xlsx", null,
+                        xlsx_生成表格样例(venta_构造销票行("PRIMERA"), otra)))
+                .param("contribuyenteId", titular.toString()).param("automatico", "true"))
+                .andExpect(model().attributeExists("variosTrimestres", "token"));
+        assertThat(facturas_发票服务.obtenerPorContribuyente_按纳税人查询(titular)).isEmpty();
+    }
+
     // 请求表格预览 | Envía el archivo en la sesión de prueba.
     private ResultActions previsualizar_请求表格预览(Long titular_纳税人编号,
             MockHttpSession sesion_会话, byte[] archivo_文件) throws Exception {

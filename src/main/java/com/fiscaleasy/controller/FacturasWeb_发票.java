@@ -32,8 +32,12 @@ public class FacturasWeb_发票 {
     private final Facturas_发票服务 facturas_发票服务;
     private final Contribuyentes_纳税人服务 contribuyentes_纳税人服务;
 
-    public FacturasWeb_发票(Facturas_发票服务 facturas_发票服务,
+    private final BorradorWeb_草稿跳转 borrador;
+
+    public FacturasWeb_发票(BorradorWeb_草稿跳转 borrador,
+            Facturas_发票服务 facturas_发票服务,
             Contribuyentes_纳税人服务 contribuyentes_纳税人服务) {
+        this.borrador = borrador;
         this.facturas_发票服务 = facturas_发票服务;
         this.contribuyentes_纳税人服务 = contribuyentes_纳税人服务;
     }
@@ -92,8 +96,9 @@ public class FacturasWeb_发票 {
             @RequestParam(name = "deduccionConfirmada", defaultValue = "false") boolean deduccionConfirmada_已确认抵扣,
             @RequestParam(name = "descripcion", required = false) String descripcion_说明,
             @RequestParam(name = "nifProveedor", required = false) String nifProveedor_供应商税号,
+            @RequestParam(name = "calcular", defaultValue = "false") boolean calcular,
             RedirectAttributes flash_跳转消息) {
-        ErroresWeb_网页异常.ejecutar_处理提交(flash_跳转消息, "Factura guardada correctamente.", () -> {
+        boolean guardada = ErroresWeb_网页异常.ejecutar_处理提交(flash_跳转消息, "Factura guardada correctamente.", () -> {
             Factura_发票 factura_发票 = new Factura_发票(null, tipo_类型,
                     numero_票号, fecha_日期, contraparte_交易方,
                     baseImponible_计税基础, tipoIva_增值税率, porcentajeDeducible_抵扣比例, descripcion_说明);
@@ -102,6 +107,8 @@ public class FacturasWeb_发票 {
             factura_发票.setNifProveedor(nifProveedor_供应商税号);
             facturas_发票服务.guardar_保存发票(contribuyenteId_纳税人编号, factura_发票);
         });
+        if (guardada && calcular) return borrador.abrir_打开草稿(contribuyenteId_纳税人编号, fecha_日期, flash_跳转消息);
+        if (guardada) flash_跳转消息.addAttribute("contribuyenteId", contribuyenteId_纳税人编号);
         return REDIRECT_FACTURAS_发票跳转;
     }
     // └─ A01b · 结束 Fin ──────────────────────────────────────────────────────────┘

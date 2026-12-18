@@ -26,16 +26,22 @@ FiscalEasy 是一个用 Java 17 和 Spring Boot 编写的课堂项目。它能�
 
 ## 二、用两张发票试算一个季度
 
-打开 [纳税人页面](http://127.0.0.1:8080/contribuyentes)，新建一条练习记录。税号可填 `12345678Z`，名称填 `Estudio de prueba SL`，经营活动填 `Diseño`，税制沿用默认值。
+打开 [纳税人页面](http://127.0.0.1:8080/contribuyentes)，新建一条练习记录。税号可填 `12345678Z`，名称填 `Estudio Aula`，经营活动填 `Diseño`，税制沿用默认值。
 
-进入 [发票页面](http://127.0.0.1:8080/facturas)，为同一个纳税人分别录入两张发票。金额单位为欧元。
+**用[演示文件](./ejemplos/)快速试一遍**。如果已经手动录入了某张票，跳过对应的导入步骤。
+
+1. 点 **② Facturas → Importar facturas**，选择[设计费 A-001](./ejemplos/01-Diseno-A-001.xlsx)。展开 **Revisar antes de guardar**，点 **Previsualizar**，确认导入。
+2. 再上传[买纸 B-001](./ejemplos/02-Papel-Aula-B-001.pdf)，选 **Recibida → Importar y calcular**。选 **50%**，勾选确认，点 **Guardar y calcular**。第四季度的草稿结果是 **18.37 欧元**。
+3. 如果要演示 OCR，第二步改用[双页扫描样票](./ejemplos/FiscalEasy-B-001.pdf)，需要 Tesseract。两份 B-001 只传一份。[另外 10 张发票](./ejemplos/Extra-3T-2026.xlsx)用于第三季度批量导入演示。
+
+**也可以手动录入两张票。** 在纳税人那一行点 **② Facturas**，展开 **Registro manual**。第一张用 **Guardar Factura** 只保存，第二张确认抵扣后点 **Guardar y calcular**，按发票日期直接打开第③步的季度草稿。金额单位为欧元。
 
 | 类型 | 票号 | 日期 | 交易对方 | 不含税金额 | 税率 | 抵扣操作 |
 |---|---|---|---|---:|---:|---|
 | 开给客户的发票 | A-001 | 2026-11-02 | 示例客户 | 100.00 | 21% | 无需填写 |
 | 从供应商收到的发票 | B-001 | 2026-11-03 | 示例供应商 | 25.00 | 21% | 填入 `50` 并勾选确认 |
 
-进入 [季度申报页面](http://127.0.0.1:8080/declaraciones)，选中该纳税人、2026 年和第 4 季度，再计算草稿。
+如果两张票都只点了保存，进入 [③ IVA trimestral](http://127.0.0.1:8080/declaraciones)，选该纳税人、2026 年和第 4 季度，点 **Calcular borrador**。
 
 | 核对项 | 计算过程 | 结果 |
 |---|---|---:|
@@ -48,7 +54,11 @@ FiscalEasy 是一个用 Java 17 和 Spring Boot 编写的课堂项目。它能�
 
 ## 三、批量导入和扫描识别
 
-在 [发票导入页面](http://127.0.0.1:8080/facturas/importar) 选择纳税人，上传文件，查看预览并处理提示。只有点击最终确认，系统才会把这一批发票写入数据库。**确认导入和确认抵扣是两个独立操作。**
+在 **② Facturas → [Importar facturas](http://127.0.0.1:8080/facturas/importar)** 选纳税人和文件。PDF 还要指定开票或收票。
+
+- **Importar y calcular** 会授权本次入账。系统校验并查重，同一季度的整批发票都通过才会保存，再按票面日期生成季度草稿。遇到 OCR 提示、字段冲突、缺项、重复或跨季度会停下，请按页面提示核对。
+- 要先看再存，展开 **Revisar antes de guardar**，点 **Previsualizar**。预览不会入账。PDF 可先改字段，再点 **Validar datos del PDF**，最后点 **Confirmar importación**。
+- 收票仍须自行决定抵扣比例。只有一张待确认时，自动流程直接打开该票。选择或填写比例，勾选确认，再点 **Guardar y calcular**。有多张时按页面列出的票号逐张处理。
 
 ### 从 Excel 导入
 
@@ -106,7 +116,7 @@ FiscalEasy 是一个用 Java 17 和 Spring Boot 编写的课堂项目。它能�
 
 ### 预览和下载
 
-在 **IVA trimestral** 计算草稿，打开历史记录中季度下方的 **Preparación · 303**。点表单放大，点 **Descargar PDF** 下载相同内容。用第二节的样例核对第 27 栏的 21,00 €、第 45 栏的 2,63 € 和第 71 栏的 18,37 €。
+生成草稿后点 **Ver Modelo 303**。展开 **Revisión manual** 可查逐票明细、提醒、规则并下载准备包。要查旧草稿，展开 **③ IVA trimestral → Historial de borradores**，选择 **Preparación · 303**。点表单放大，点 **Descargar PDF** 下载相同内容。用第二节的样例核对第 27 栏的 21,00 €、第 45 栏的 2,63 € 和第 71 栏的 18,37 €。
 
 电脑左下角或手机顶部的 **ES** 显示纯西语，**ES + ZH** 在西语后加中文注释。页面和 PDF 跟随选择，浏览器会记住设置。原始数据、`.303` 和 Excel 的格式保持不变。
 

@@ -7,21 +7,19 @@
 
 <main id="principal">
     <header class="page-heading">
-        <div><h1>Contribuyentes</h1><p>Accede a las facturas y al IVA de cada contribuyente.</p></div>
-        <a href="#formulario-contribuyente" class="button primary"
-            th:text="${contribuyenteEditar == null ? 'Añadir contribuyente' : 'Ir a la edición'}"></a>
+        <div><h1>Contribuyentes</h1><p>Elige a quién pertenecen las facturas o añade un titular.</p></div>
     </header>
     <th:block th:replace="~{fragments/comunes_共用片段 :: mensajes}"></th:block>
 
     <!--/* 从名单进入发票或季度页面 | Accede desde la lista a las facturas o al trimestre. */-->
-    <section class="panel" aria-labelledby="titulares-titulo">
+    <section th:unless="${#lists.isEmpty(contribuyentes)}" class="panel" aria-labelledby="titulares-titulo">
         <header class="panel-heading">
             <h2 id="titulares-titulo">Registrados</h2>
             <span class="muted"
                 th:text="|${#lists.size(contribuyentes)} ${#lists.size(contribuyentes) == 1 ? 'contribuyente' : 'contribuyentes'}|"></span>
         </header>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla de contribuyentes">
-            <table>
+            <table class="registro">
                 <thead>
                     <tr>
                         <th scope="col">Nombre</th>
@@ -43,15 +41,12 @@
                         <td th:text="${#strings.isEmpty(c.email) ? '—' : c.email}"></td>
                         <td>
                             <div class="actions">
-                                <a th:href="@{/facturas(contribuyenteId=${c.id})}" class="button accent">Facturas</a>
-                                <a th:href="@{/declaraciones(contribuyenteId=${c.id})}" class="button accent">IVA</a>
+                                <a th:href="@{/facturas(contribuyenteId=${c.id})}" class="button primary"><b class="step">2</b><span>Facturas</span> →</a>
+                                <a th:href="@{/declaraciones(contribuyenteId=${c.id})}" class="button"><b class="step">3</b><span>IVA</span></a>
                                 <a th:href="@{/contribuyentes/editar(id=${c.id})} + '#formulario-contribuyente'" class="button">Editar</a>
                                 <form th:replace="~{fragments/comunes_共用片段 :: eliminar(@{/contribuyentes/eliminar}, ${c.id})}"></form>
                             </div>
                         </td>
-                    </tr>
-                    <tr th:if="${#lists.isEmpty(contribuyentes)}">
-                        <td colspan="4" class="empty-cell">No hay contribuyentes registrados.</td>
                     </tr>
                 </tbody>
             </table>
@@ -59,9 +54,9 @@
     </section>
 
     <!--/* 同一表单用于新建和修改 | El identificador distingue un alta de una edición. */-->
-    <section class="panel padded" id="formulario-contribuyente" aria-labelledby="edicion-contribuyente">
-        <h2 id="edicion-contribuyente" th:text="${contribuyenteEditar != null ? 'Editar contribuyente' : 'Añadir contribuyente'}"></h2>
-        <form th:action="@{/contribuyentes/guardar}" method="post" class="fields">
+    <details class="panel fold" id="formulario-contribuyente" th:open="${contribuyenteEditar != null or #lists.isEmpty(contribuyentes) or error != null}">
+        <summary th:text="${contribuyenteEditar != null ? 'Editar contribuyente' : 'Añadir contribuyente'}"></summary>
+        <form th:action="@{/contribuyentes/guardar}" method="post" class="fields padded">
             <input type="hidden" name="id" th:value="${contribuyenteEditar?.id}">
             <div>
                 <label for="nif">NIF</label>
@@ -92,7 +87,7 @@
                 <a th:if="${contribuyenteEditar != null}" th:href="@{/contribuyentes}" class="button">Cancelar</a>
             </div>
         </form>
-    </section>
+    </details>
 </main>
 </body>
 </html>

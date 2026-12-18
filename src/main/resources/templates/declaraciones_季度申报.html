@@ -8,9 +8,8 @@
     <header class="page-heading">
         <div>
             <h1>IVA trimestral</h1>
-            <p>Consulta el trimestre y prepara el borrador interno del modelo 303.</p>
+            <p>Elige el trimestre y abre el borrador para ver el resultado.</p>
         </div>
-        <a class="button" href="#historial">Ver historial</a>
     </header>
 
     <div th:if="${mensaje}" class="alert success" role="status" th:text="${mensaje}"></div>
@@ -22,7 +21,7 @@
         <!--/* ┌─ D09c · 跳回具体发票 | Abrir la factura pendiente ─────────────────────────┐ */-->
         <ul class="pending-list" th:if="${deduccionesPendientes != null}">
             <li th:each="pendiente : ${deduccionesPendientes}">
-                <a th:href="@{/facturas/editar(id=${pendiente.id})} + '#formulario-factura'"
+                <a class="button" th:href="@{/facturas/editar(id=${pendiente.id})} + '#formulario-factura'"
                     th:text="|Confirmar deducción · ${pendiente.numero}|"></a>
             </li>
         </ul>
@@ -39,14 +38,15 @@
         <!--/* ┌─ D13a · 查看明细与保存草稿 | Consultar o guardar el cálculo ───────────────┐ */-->
         <form th:unless="${#lists.isEmpty(contribuyentes)}" th:action="@{/declaraciones}" method="get" class="control-grid">
             <th:block th:replace="~{fragments/comunes_共用片段 :: periodo('periodo', true)}"></th:block>
-            <button type="submit" class="button">Ver desglose</button>
-            <div class="actions">
-                <button type="submit" th:attr="formaction=@{/declaraciones/calcular}"
+            <button type="submit" name="abrir" value="true" th:attr="formaction=@{/declaraciones/calcular}"
                     formmethod="post">Calcular borrador</button>
-                <button type="submit" class="button accent" th:attr="formaction=@{/declaraciones/exportar}">
-                    Libros internos acumulados
-                </button>
-            </div>
+            <details class="full optional">
+                <summary>Revisar antes de guardar</summary>
+                <div class="actions">
+                    <button type="submit" class="button" name="revisar" value="true">Ver desglose</button>
+                    <button type="submit" class="button" th:attr="formaction=@{/declaraciones/exportar}">Libros internos acumulados</button>
+                </div>
+            </details>
         </form>
         <!--/* └─ D13a · 结束 Fin ──────────────────────────────────────────────────────────┘ */-->
     </section>
@@ -58,9 +58,9 @@
             Resultado estimado negativo. Revisa este borrador antes de decidir cómo tratar el saldo.
         </p>
         <!--/* 合计来自同一组税率明细 | Los totales proceden del mismo desglose por tipo. */-->
-        <section class="panel" aria-labelledby="desglose-titulo">
+        <details class="panel fold" th:open="${param.revisar != null}">
+            <summary id="desglose-titulo">Desglose por tipo de IVA</summary>
             <div class="panel-heading">
-                <h2 id="desglose-titulo">Desglose por tipo de IVA</h2>
                 <div class="chart-legend" aria-hidden="true">
                     <span><span class="legend-dot is-dev"></span>Devengado</span>
                     <span><span class="legend-dot is-ded"></span>Deducible</span>
@@ -99,12 +99,12 @@
                     </tbody>
                 </table>
             </div>
-        </section>
+        </details>
     </th:block>
 
     <!--/* 历史草稿可以下载，复核和删除要用 | POST El historial permite descargas y exige POST para revisar o eliminar. */-->
-    <section class="panel" id="historial" aria-labelledby="historial-titulo">
-        <div class="panel-heading"><h2 id="historial-titulo">Historial de borradores</h2></div>
+    <details class="panel fold" id="historial">
+        <summary id="historial-titulo">Historial de borradores</summary>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla del historial de borradores">
             <table>
                 <thead>
@@ -155,7 +155,7 @@
                 </tbody>
             </table>
         </div>
-    </section>
+    </details>
 </main>
 </body>
 </html>

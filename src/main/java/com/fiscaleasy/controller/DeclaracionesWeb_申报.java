@@ -36,9 +36,13 @@ public class DeclaracionesWeb_申报 {
     private final Contribuyentes_纳税人服务 contribuyentes_纳税人服务;
     private final Exportar_表格导出 excel_表格导出;
 
-    public DeclaracionesWeb_申报(Declaraciones_申报服务 declaraciones_申报服务,
+    private final BorradorWeb_草稿跳转 borrador;
+
+    public DeclaracionesWeb_申报(BorradorWeb_草稿跳转 borrador,
+            Declaraciones_申报服务 declaraciones_申报服务,
             Contribuyentes_纳税人服务 contribuyentes_纳税人服务,
             Exportar_表格导出 excel_表格导出) {
+        this.borrador = borrador;
         this.declaraciones_申报服务 = declaraciones_申报服务;
         this.contribuyentes_纳税人服务 = contribuyentes_纳税人服务;
         this.excel_表格导出 = excel_表格导出;
@@ -132,11 +136,9 @@ public class DeclaracionesWeb_申报 {
     public String calcularDeclaracion_生成申报草稿(@RequestParam("contribuyenteId") Long contribuyenteId_纳税人编号,
             @RequestParam("ejercicio") int ejercicio_年度,
             @RequestParam("trimestre") int trimestre_季度,
+            @RequestParam(name = "abrir", defaultValue = "false") boolean abrir,
             RedirectAttributes flash_跳转消息) {
-        ErroresWeb_网页异常.ejecutar_处理提交(flash_跳转消息, "Borrador interno de IVA calculado y guardado.",
-                () -> declaraciones_申报服务.calcularYGuardar_计算并保存(contribuyenteId_纳税人编号, ejercicio_年度, trimestre_季度));
-        incluirPeriodo_填写期间(flash_跳转消息, contribuyenteId_纳税人编号, ejercicio_年度, trimestre_季度);
-        return REDIRECT_DECLARACIONES_申报跳转;
+        return borrador.calcular_计算草稿(contribuyenteId_纳税人编号, ejercicio_年度, trimestre_季度, abrir, flash_跳转消息);
     }
 
     // 标为已复核 | Marca el borrador como revisado solo si sigue vigente.
